@@ -103,6 +103,28 @@
   --acu-diff-add-bg: rgba(16, 185, 129, 0.12);
   --acu-diff-del-bg: rgba(239, 68, 68, 0.1);
 
+  // —— 终端色板（命令输出的 ANSI 0-15 号色） ——
+  // 直接用终端默认那套亮色会翻车：亮黄 #e5e510 落在近白底上只有 1.3:1，
+  // 字直接消失。这一套是按「浅底可读」重新取过明度的等价色，语义仍与终端
+  // 对齐（红=错误、绿=成功、青=notice、加粗=重点）。0-7 是常规档，8-15 是
+  // 亮色档 —— 亮色档在浅底上不能再「更亮」，只能更浅更艳一点。
+  --acu-ansi-0: #3b3b42;
+  --acu-ansi-1: #c72e2e;
+  --acu-ansi-2: #0f7b46;
+  --acu-ansi-3: #8a6d00;
+  --acu-ansi-4: #1a56c4;
+  --acu-ansi-5: #9c2f9c;
+  --acu-ansi-6: #0b7d8f;
+  --acu-ansi-7: #54545e;
+  --acu-ansi-8: #74747e;
+  --acu-ansi-9: #d33b3b;
+  --acu-ansi-10: #128a4e;
+  --acu-ansi-11: #96760a;
+  --acu-ansi-12: #2064d8;
+  --acu-ansi-13: #ad35ad;
+  --acu-ansi-14: #0e8a9d;
+  --acu-ansi-15: #2b2b31;
+
   // —— 阴影 ——
   // 每档都是两层：近处一层收紧边缘、远处一层铺开扩散。单层同色阴影（尤其带
   // 硬边的那种）是「廉价」最明显的信号，双层是「贵」在阴影上的分水岭。
@@ -248,6 +270,27 @@
   // 深色下同样的底色要更透一点：黑色底上 12% 的绿会糊成一整片
   --acu-diff-add-bg: rgba(52, 211, 153, 0.14);
   --acu-diff-del-bg: rgba(248, 113, 113, 0.13);
+
+  // —— 终端色板 ——
+  // 深色用的是「GitHub Dark 终端」那一套思路：饱和度不拉满，靠亮度拉开层级。
+  // 0 号（终端里的“黑”）提到 #6b6b76 —— 纯黑在 #24242b 上等于隐身；
+  // 1/4 号这类原本偏暗的色也都提过一档，12px 等宽字在暗底上才读得出来。
+  --acu-ansi-0: #6b6b76;
+  --acu-ansi-1: #f07171;
+  --acu-ansi-2: #3fb950;
+  --acu-ansi-3: #e3b341;
+  --acu-ansi-4: #58a6ff;
+  --acu-ansi-5: #d578d5;
+  --acu-ansi-6: #39c5cf;
+  --acu-ansi-7: #d0d0d6;
+  --acu-ansi-8: #8b8b96;
+  --acu-ansi-9: #ff7b72;
+  --acu-ansi-10: #56d364;
+  --acu-ansi-11: #f2cc60;
+  --acu-ansi-12: #79c0ff;
+  --acu-ansi-13: #e2a8ff;
+  --acu-ansi-14: #76e3ea;
+  --acu-ansi-15: #f4f4f5;
 
   --acu-shadow-sm: 0 1px 1px rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0, 0, 0, 0.32);
   --acu-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.4);

@@ -56,6 +56,7 @@
     "verify:plan": "node scripts/verify-plan-parse.mjs",
     "verify:file-change": "node scripts/verify-file-change.mjs",
     "verify:diff": "node scripts/verify-diff.mjs",
+    "verify:ansi": "node scripts/verify-ansi.mjs",
     "verify:mermaid": "node scripts/verify-mermaid.mjs",
     "build:avatars": "node scripts/build-avatars.mjs",
     "release": "node scripts/release.js",

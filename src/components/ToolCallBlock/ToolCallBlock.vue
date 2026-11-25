@@ -88,9 +88,12 @@
           <pre class="acu-toolcall-pre">{{ formatArgs(toolCall.arguments) }}</pre>
         </div>
         <!-- 结果 -->
+        <!-- 命令输出的结果里带 ANSI 转义序列（颜色 / 加粗 / 进度条回写）。
+             纯文本插值只会把 ESC 吞掉、留下一堆 `[1m` 尸体，所以交给 AnsiText
+             还原成终端里看到的样子；不含转义序列时它走快路径，代价可忽略 -->
         <div v-if="toolCall.result !== undefined" class="acu-toolcall-section">
           <div class="acu-toolcall-section-label">结果</div>
-          <pre class="acu-toolcall-pre acu-toolcall-result" :class="`is-${status}`">{{ toolCall.result }}</pre>
+          <pre class="acu-toolcall-pre acu-toolcall-result" :class="`is-${status}`"><AnsiText :text="toolCall.result" /></pre>
         </div>
       </div>
     </transition>
@@ -104,6 +107,7 @@ import { readPlan } from '@/utils/plan'
 import { readAskUser } from '@/utils/askUser'
 import PlanBlock from '@/components/PlanBlock/PlanBlock.vue'
 import AskUserPanel from '@/components/AskUserPanel/AskUserPanel.vue'
+import AnsiText from '@/components/AnsiText/AnsiText.vue'
 
 const props = withDefaults(
   defineProps<{

@@ -61,6 +61,10 @@ export {
 // 工具
 export { formatFileSize, isImageType, uid, formatDuration, formatTokens, formatClock } from './utils/format'
 
+// 终端输出（ANSI）：命令类工具的结果是终端字节流，宿主想自己渲染也能用这套解析
+export { ansiToSegments, ansiSegmentStyle, hasAnsiCodes } from './utils/ansi'
+export type { AnsiSegment } from './utils/ansi'
+
 // 计划（plan）解析：宿主拿原始工具参数就能得到规范步骤
 export {
   isPlanTool,
