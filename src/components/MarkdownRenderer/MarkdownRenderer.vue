@@ -64,6 +64,18 @@ const root = ref<HTMLElement | null>(null)
 
 let rafId = 0
 let hydrateTimer = 0
+let streamTimer = 0
+let lastRenderAt = 0
+
+/**
+ * 流式渲染的最小间隔（ms）。
+ *
+ * 每来一个 token 就整篇重渲染（md.render + v-html 替换整段 DOM）时，单次成本随正文
+ * 长度线性增长 —— 一条几万字的回答越往后越卡，还会和「自动贴底」的强制布局叠加。
+ * 合并到约 20fps 后视觉上仍是连续吐字，主线程开销降到三分之一左右；慢速模型
+ * （token 间隔 > 50ms）依然每个字立刻渲染，不受影响。
+ */
+const STREAM_RENDER_INTERVAL = 50
 
 /**
  * 图表补渲染的合并延迟。
@@ -85,16 +97,39 @@ function scheduleHydrate(delay = HYDRATE_DELAY) {
   }, delay)
 }
 
+function flushRender() {
+  rafId = 0
+  lastRenderAt = performance.now()
+  // streaming 传下去：正在写、还没闭合的那个代码块按纯文本渲染（见 useMarkdown 的
+  // RenderOptions）—— 它每帧都在变，高亮它等于每帧白跑一次 shiki
+  html.value = render(props.source, { streaming: props.streaming })
+  // v-html 的内容要等本次 patch 完才进 DOM，nextTick 之后再去找图表块
+  nextTick(() => scheduleHydrate())
+}
+
 function scheduleRender() {
-  cancelAnimationFrame(rafId)
-  // 用 rAF 节流：流式高频追加时，每帧最多渲染一次
-  rafId = requestAnimationFrame(() => {
-    // streaming 传下去：正在写、还没闭合的那个代码块按纯文本渲染（见 useMarkdown 的
-    // RenderOptions）—— 它每帧都在变，高亮它等于每帧白跑一次 shiki
-    html.value = render(props.source, { streaming: props.streaming })
-    // v-html 的内容要等本次 patch 完才进 DOM，nextTick 之后再去找图表块
-    nextTick(() => scheduleHydrate())
-  })
+  // 非流式（历史消息 / 流刚结束）：立即渲染，最终态不能被节流拖住。
+  // 流结束后补的这一帧很关键 —— 期间搁置的代码高亮 / mermaid 图表都靠它补齐。
+  if (!props.streaming) {
+    if (streamTimer) {
+      window.clearTimeout(streamTimer)
+      streamTimer = 0
+    }
+    cancelAnimationFrame(rafId)
+    rafId = requestAnimationFrame(flushRender)
+    return
+  }
+  // 已经排了一帧 / 一个定时器：它执行时读的是最新的 props.source，不用重复排
+  if (rafId || streamTimer) return
+  const wait = STREAM_RENDER_INTERVAL - (performance.now() - lastRenderAt)
+  if (wait <= 0) {
+    rafId = requestAnimationFrame(flushRender)
+  } else {
+    streamTimer = window.setTimeout(() => {
+      streamTimer = 0
+      rafId = requestAnimationFrame(flushRender)
+    }, wait)
+  }
 }
 
 watch(
@@ -126,6 +161,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cancelAnimationFrame(rafId)
   window.clearTimeout(hydrateTimer)
+  window.clearTimeout(streamTimer)
   stopThemeObserver?.()
 })
 

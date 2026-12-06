@@ -289,10 +289,17 @@ async function runProviderFor(msg: ChatMessage) {
   }
 }
 
-// 监听消息列表变化：给新完成的 assistant 触发追问
+// 监听消息列表变化：给新完成的 assistant 触发追问。
+// 签名里**不放 content.length**：流式期间每来一个字都会变，会让这个 watcher 每 token
+// 把整段会话遍历一遍。追问只关心「有没有新的 done」，状态变化才需要重算。
 watch(
-  () =>
-    props.messages.map((m) => `${m.id}:${m.status}:${m.content.length}`).join('|'),
+  () => {
+    const last = props.messages[props.messages.length - 1]
+    return (
+      `${props.messages.length}:${last?.id ?? ''}:${lastDoneAssistantId.value ?? ''}:` +
+      props.messages.map((m) => (m.role === 'assistant' ? (m.status ?? '') : '')).join(',')
+    )
+  },
   () => {
     recomputeFollowups()
   },
@@ -448,7 +455,8 @@ watch(
 watch(
   () => props.messages.length,
   () => {
-    // 轮次增减会让条出现 / 消失，车道跟着重算
+    // 轮次增减会让条出现 / 消失，车道跟着重算；行缓存也必须失效
+    rowsDirty = true
     nextTick(() => measureRailLane())
   }
 )
@@ -464,9 +472,29 @@ onMounted(() => {
 onBeforeUnmount(() => {
   railRO?.disconnect()
   railRO = null
+  if (autoScrollRaf) cancelAnimationFrame(autoScrollRaf)
+  if (activeRaf) cancelAnimationFrame(activeRaf)
   // 条没了车道也得撤，不然 footer 的让位会残留
   syncLaneVar(0)
 })
+
+/**
+ * 消息行的 DOM 缓存。
+ *
+ * `computeActiveId` 在滚动时每帧都要跑；每次都 querySelectorAll + 逐行取 rect 的话，
+ * 开销随消息条数线性增长（长会话滚动 / 流式贴底期间每帧都在做强制布局）。
+ * 行元素只在消息增减时重建 —— 流式只改内容，不换行节点。
+ */
+let rowEls: HTMLElement[] = []
+let rowsDirty = true
+
+function rowsForList(el: HTMLElement): HTMLElement[] {
+  if (rowsDirty || rowEls.length !== props.messages.length) {
+    rowEls = Array.from(el.querySelectorAll<HTMLElement>('[data-msg-id]'))
+    rowsDirty = false
+  }
+  return rowEls
+}
 
 /**
  * 以消息列表视口的**垂直中心**为基准，找最后一条跨越中心线的消息。
@@ -479,11 +507,23 @@ function computeActiveId() {
   const listRect = el.getBoundingClientRect()
   const midY = listRect.top + listRect.height / 2
   let best: string | null = null
-  for (const row of el.querySelectorAll<HTMLElement>('[data-msg-id]')) {
+  for (const row of rowsForList(el)) {
     if (row.getBoundingClientRect().top <= midY) best = row.dataset.msgId ?? null
     else break
   }
-  activeMsgId.value = best ?? props.messages[0]?.id ?? null
+  const next = best ?? props.messages[0]?.id ?? null
+  // 值没变就不写：否则滚动每帧都会把 MessageList 整个重渲染一遍
+  if (next !== activeMsgId.value) activeMsgId.value = next
+}
+
+let activeRaf = 0
+/** 滚动事件的「当前轮」计算也合并到每帧一次 */
+function scheduleActiveId() {
+  if (activeRaf) return
+  activeRaf = requestAnimationFrame(() => {
+    activeRaf = 0
+    computeActiveId()
+  })
 }
 
 /** 点击侧边条 → 平滑滚动到对应消息 */
@@ -503,7 +543,7 @@ function handleScroll() {
   if (!el) return
   const distance = el.scrollHeight - el.scrollTop - el.clientHeight
   atBottom.value = distance < THRESHOLD
-  if (railEnabled.value) computeActiveId()
+  if (railEnabled.value) scheduleActiveId()
 }
 
 function scrollToBottom(smooth = false) {
@@ -511,6 +551,21 @@ function scrollToBottom(smooth = false) {
   if (!el) return
   el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
   atBottom.value = true
+}
+
+/**
+ * 内容增长时的自动贴底：合并到每帧最多一次。
+ *
+ * 每次读 `scrollHeight` 都会强制同步布局；流式期间 token 往往一帧来好几个，
+ * 逐 token 贴底等于一帧做好几次整表重排。长对话里这是「越聊越卡」的直接来源之一。
+ */
+let autoScrollRaf = 0
+function scheduleAutoScroll() {
+  if (!atBottom.value || autoScrollRaf) return
+  autoScrollRaf = requestAnimationFrame(() => {
+    autoScrollRaf = 0
+    if (atBottom.value) scrollToBottom(false)
+  })
 }
 
 function contentSignature(): string {
@@ -521,11 +576,7 @@ function contentSignature(): string {
   return `${props.messages.length}:${last.id}:${last.content.length}:${last.reasoning?.length ?? 0}:${last.toolCalls?.length ?? 0}`
 }
 
-watch(contentSignature, () => {
-  if (atBottom.value) {
-    nextTick(() => scrollToBottom(false))
-  }
-})
+watch(contentSignature, scheduleAutoScroll)
 
 watch(
   () => props.messages.length,

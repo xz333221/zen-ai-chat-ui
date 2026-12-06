@@ -30,15 +30,20 @@
         掉进空隙，浮层跟着闪。整行做命中区之后，竖向上没有任何死区，横向上也吃满
         整条侧栏的宽度（悬停判定和点击目标一起变大），而条的视觉尺寸完全不变。
       -->
+      <!--
+        v-memo：流式期间 bars 每 token 重建一次，但真正变化的只有「当前那一轮的条宽」。
+        不 memo 的话每来一个字都要把 n 根条全部 patch 一遍，开销随轮次线性增长。
+      -->
       <button
         v-for="(bar, i) in bars"
         :key="bar.id"
+        v-memo="[bar.id, bar.label, bar.width, bar.streaming, bar.id === activeBarId, i === hotIndex, step]"
         type="button"
         class="acu-rail-bar"
         :class="{ 'is-active': bar.id === activeBarId, 'is-streaming': bar.streaming, 'is-hot': i === hotIndex }"
         :style="{ height: `${step}px` }"
         :data-turn-id="bar.id"
-        :aria-label="bar.title"
+        :aria-label="bar.label"
         :aria-current="bar.id === activeBarId ? 'true' : undefined"
         @click="onPick(i)"
         @mouseenter="hotIndex = i"
@@ -48,9 +53,9 @@
       </button>
     </div>
 
-    <div v-if="showTooltip && hotBar" class="acu-rail-tip" :style="{ top: `${tipTop}px` }">
-      <div v-if="hotBar.question" class="acu-rail-tip-q">{{ hotBar.question }}</div>
-      <div class="acu-rail-tip-a">{{ hotBar.answer }}</div>
+    <div v-if="showTooltip && hotTip" class="acu-rail-tip" :style="{ top: `${tipTop}px` }">
+      <div v-if="hotTip.question" class="acu-rail-tip-q">{{ hotTip.question }}</div>
+      <div class="acu-rail-tip-a">{{ hotTip.answer }}</div>
     </div>
   </div>
 </template>
@@ -63,12 +68,8 @@ import type { ChatMessage, MessageRailConfig } from '@/types'
 interface RailBar {
   /** 该轮的锚点消息 id（提问那条；没有提问时退化为该轮第一条） */
   id: string
-  /** 提问摘要 */
-  question: string
-  /** 回答摘要 */
-  answer: string
-  /** aria-label */
-  title: string
+  /** aria-label（只取提问开头一小段，见 excerpt） */
+  label: string
   width: number
   streaming: boolean
 }
@@ -115,18 +116,33 @@ const maxHeight = computed(() => cfg.value.maxHeight)
 const idleOpacity = computed(() => cfg.value.idleOpacity)
 const showTooltip = computed(() => cfg.value.showTooltip)
 
-/** 压平空白 + 截断，浮层里用 */
+/** 压平空白 + 截断，浮层里用（只压**一条**消息，且只在悬停时调） */
 function plain(m: ChatMessage): string {
   return (m.content || m.reasoning || '').replace(/\s+/g, ' ').trim()
 }
 function clip(s: string, n: number): string {
   return s.length > n ? `${s.slice(0, n)}…` : s
 }
+/**
+ * 条上的 aria-label 摘要。
+ *
+ * **先截断再压空白**：这个函数每 token 都会为每根条跑一次，直接对全文做 replace
+ * 会让开销随会话总字数线性增长（长对话实测单次 2ms+，每帧都在做）。只取开头
+ * 一两百字符，成本就是常数。
+ */
+function excerpt(m: ChatMessage, n: number): string {
+  return clip((m.content || '').slice(0, n * 4).replace(/\s+/g, ' ').trim(), n)
+}
 
 interface RailTurn {
   anchor: ChatMessage
-  question: string
-  answer: string
+  /**
+   * 这一轮最后一条有正文的 assistant。
+   *
+   * 只存引用、**不存摘要文本**：摘要每 token 都会变，放进 turns 会让整个 computed 在
+   * 流式期间反复拷贝全部历史消息；浮层文案改为 hotTip 里按需算（只有悬停时才读）。
+   */
+  answerMsg: ChatMessage | null
   /** 这一轮包含的所有消息 id——用来把「视口中心的消息」解析成「哪一轮」 */
   msgIds: string[]
   /** 这一轮的总字数（正文 + 思考按半权计），条宽据此编码 */
@@ -146,20 +162,14 @@ const turns = computed<RailTurn[]>(() => {
   for (const m of props.messages) {
     let t = list[list.length - 1]
     if (m.role === 'user' || !t) {
-      t = { anchor: m, question: '', answer: '', msgIds: [], chars: 0, streaming: false }
+      t = { anchor: m, answerMsg: null, msgIds: [], chars: 0, streaming: false }
       list.push(t)
     }
     t.msgIds.push(m.id)
     t.chars += (m.content?.length ?? 0) + (m.reasoning?.length ?? 0) * 0.5
     if (m.status === 'streaming' || m.status === 'pending') t.streaming = true
-
-    const text = plain(m)
-    if (m.role === 'user') {
-      if (!t.question) t.question = text
-    } else if (text) {
-      // 一轮里可能有多条 assistant（工具调用后的续写），取最后一条有内容的
-      t.answer = text
-    }
+    // 一轮里可能有多条 assistant（工具调用后的续写），取最后一条有内容的
+    if (m.role !== 'user' && (m.content || m.reasoning)) t.answerMsg = m
   }
   return list
 })
@@ -198,17 +208,10 @@ const widths = computed<number[]>(() => {
 
 const bars = computed<RailBar[]>(() =>
   turns.value.map((t, i) => {
-    const answer = t.answer
-      ? clip(t.answer, 72)
-      : t.streaming
-        ? '正在生成…'
-        : '（暂无回答）'
-    const question = clip(t.question, 40)
+    const label = t.anchor.role === 'user' ? excerpt(t.anchor, 40) : ''
     return {
       id: t.anchor.id,
-      question,
-      answer,
-      title: `${question || '对话'} — ${answer}`,
+      label: label || `第 ${i + 1} 轮对话`,
       width: widths.value[i] ?? cfg.value.minWidth,
       streaming: t.streaming
     }
@@ -241,7 +244,25 @@ const hotIndex = ref(-1)
 const stackRef = ref<HTMLElement | null>(null)
 const stackScroll = ref(0)
 
-const hotBar = computed(() => (hotIndex.value >= 0 ? bars.value[hotIndex.value] ?? null : null))
+/**
+ * 悬停浮层的文案：只有真的悬停了某根条才去压平正文。
+ *
+ * 之前浮层文案跟着 turns 每 token 重算，等于每次吐字都把整段会话压一遍空白；
+ * 拆出来后静止期间零成本，悬停期间也只处理「那一轮」的两条消息。
+ */
+const hotTip = computed(() => {
+  const i = hotIndex.value
+  if (i < 0) return null
+  const turn = turns.value[i]
+  if (!turn) return null
+  const question = turn.anchor.role === 'user' ? clip(plain(turn.anchor), 40) : ''
+  const answer = turn.answerMsg
+    ? clip(plain(turn.answerMsg), 72)
+    : turn.streaming
+      ? '正在生成…'
+      : '（暂无回答）'
+  return { question, answer }
+})
 
 /** 浮层的纵坐标 = 该条所在行的中线 - 条组已滚动的距离 */
 const tipTop = computed(() => {

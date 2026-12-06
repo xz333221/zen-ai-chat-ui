@@ -244,6 +244,25 @@ async function scrollToBottom() {
   if (el) el.scrollTop = el.scrollHeight
 }
 
+let followRaf = 0
+/**
+ * 流式跟随合并到每帧最多一次。
+ *
+ * 每个思考分片都会触发一次跟随，而每次写 scrollTop 前读 scrollHeight 都是强制布局；
+ * 长思考（几万字）下逐分片跟随本身就是一条持续的重排来源。
+ */
+function scheduleFollow() {
+  if (followRaf) return
+  followRaf = requestAnimationFrame(() => {
+    followRaf = 0
+    void scrollToBottom()
+  })
+}
+
+onBeforeUnmount(() => {
+  if (followRaf) cancelAnimationFrame(followRaf)
+})
+
 // streaming 切换：开始流式自动展开并恢复贴底
 watch(
   () => props.streaming,
@@ -259,7 +278,7 @@ watch(
 watch(
   () => props.content,
   () => {
-    if (props.streaming) scrollToBottom()
+    if (props.streaming) scheduleFollow()
   }
 )
 
