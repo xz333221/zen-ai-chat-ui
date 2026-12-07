@@ -280,7 +280,7 @@
           ry="20"
           pathLength="1000"
           :stroke-dasharray="`${seg.dash} ${1000 - seg.dash}`"
-          :style="{ '--seg-len': seg.dash }"
+          :style="{ animationDelay: `${seg.delay}s` }"
           :opacity="seg.opacity"
         />
       </g>
@@ -602,12 +602,19 @@ function onDrop(e: DragEvent) {
   if (files.length) addFiles(files)
 }
 
+/** 生成中流光绕一圈的时长（秒） */
+const RING_SECONDS = 5.5
+
 /**
  * 生成中流光的「彗尾」分层。
  *
  * 同一段路径上叠 8 条虚线：第 i 条比前一条长一截、透明度是 1/i。
  * 合成后每一截的不透明度正好线性衰减（1 → 7/8 → … → 1/8 → 0），
  * 视觉上是一条亮头到透明的渐变光，而不是两条分明的光线。
+ *
+ * delay 是负的：把这条虚线按自身的长度往后挪（路径总长归一为 1000），
+ * 让 8 条线的「前端」对齐 —— 亮的头在前、淡的尾在后。负延迟不会导致
+ * 启动前几秒错位（动画直接从周期中间开始）。
  */
 const RING_SEGMENTS = [
   { dash: 18, opacity: 1 },
@@ -618,7 +625,10 @@ const RING_SEGMENTS = [
   { dash: 105, opacity: 1 / 6 },
   { dash: 123, opacity: 1 / 7 },
   { dash: 140, opacity: 1 / 8 }
-]
+].map((seg) => ({
+  ...seg,
+  delay: -(RING_SECONDS * (1 - seg.dash / 1000))
+}))
 
 onMounted(() => autoResize())
 
@@ -653,16 +663,17 @@ defineExpose({
 // 叠在「亮头」后面的每一层都只多露一截，合成出来的不透明度是线性递减的 ——
 // 视觉上就是一条从亮到透明的渐变光，而不是两条分明的线。
 //
-// 每条虚线的起跑点按自身长度往后退（--seg-len），让它们的**末端对齐**：
-// dashoffset 从 len 走到 len-1000，末端沿路径正向（顺时针）移动，短而亮的头
-// 在前、长而淡的尾拖在后。直接 0 → -1000 虽然也是顺时针，但尾巴会跑到前面。
+// 每条虚线用**负 animation-delay** 整体往后挪，让它们的末端对齐：
+// 短而亮的头在前、长而淡的尾拖在后，同时整体沿路径正向（顺时针）移动。
+// 不把 var()/calc() 写进 keyframes —— Chrome 对 SVG stroke-dashoffset 的
+// 变量关键帧插值不稳定，会表现为「停在起点不动」（2026-12-07 用户实测）。
 // ============================================================
 @keyframes acu-input-ring-run {
   from {
-    stroke-dashoffset: var(--seg-len, 0);
+    stroke-dashoffset: 0;
   }
   to {
-    stroke-dashoffset: calc(var(--seg-len, 0) - 1000);
+    stroke-dashoffset: -1000;
   }
 }
 
@@ -762,7 +773,7 @@ defineExpose({
 }
 
 .acu-input-wrap.is-generating .acu-input-ring rect {
-  // 5.5s 一圈：比初版的 7s 稍快一点，宽输入框上看起来更有「在跑」的感觉
+  // 具体时长与每条线的相位（负延迟）见脚本里的 RING_SECONDS / RING_SEGMENTS
   animation: acu-input-ring-run 5.5s linear infinite;
 }
 
