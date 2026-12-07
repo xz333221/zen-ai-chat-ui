@@ -10,7 +10,7 @@
   -->
   <div
     class="acu-input-wrap"
-    :class="{ 'is-dragging': isDragging, 'is-disabled': disabled }"
+    :class="{ 'is-dragging': isDragging, 'is-disabled': disabled, 'is-generating': generating }"
     @dragenter="onDragEnter"
     @dragover.prevent
     @dragleave="onDragLeave"
@@ -260,6 +260,16 @@
         </svg>
       </button>
     </div>
+
+    <!--
+      生成中的边框流光：虚线沿圆角矩形路径匀速走。
+      用 SVG 而不是 conic-gradient —— conic 是角速度均匀，宽输入框上扫过长边
+      线速度快、扫过短边又很慢，会给人一种「忽快忽慢」的感觉（用户 2026-12-07 反馈）。
+    -->
+    <svg class="acu-input-ring" aria-hidden="true">
+      <rect class="acu-input-ring__glow" width="100%" height="100%" rx="20" ry="20" pathLength="1000" />
+      <rect class="acu-input-ring__core" width="100%" height="100%" rx="20" ry="20" pathLength="1000" />
+    </svg>
   </div>
 </template>
 
@@ -598,6 +608,23 @@ defineExpose({
   深色下卡片比页面亮一档（#1e1e25 vs #17171c）才「浮」得起来，
   用页面同色会只剩一圈描边，读作「凹陷」而不是「一张卡」。
 */
+// ============================================================
+// 生成中的输入框流光（VS Code 风格）
+//
+// 为什么不再用博客里的 conic-gradient：conic 是「角速度」均匀，在宽输入框上，
+// 高光扫过上下长边时线速度很快、扫过左右短边时又很慢，看起来忽快忽慢。
+// 这里改用 SVG 描边虚线：stroke-dashoffset 沿圆角矩形路径前进，路径长度均匀，
+// 每一段的速度完全一致；虚线短、模糊半径小，光晕也不会铺成一大圈。
+// ============================================================
+@keyframes acu-input-ring-run {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -1000;
+  }
+}
+
 .acu-input-wrap {
   position: relative;
   max-width: var(--acu-max-width);
@@ -612,6 +639,21 @@ defineExpose({
     box-shadow var(--acu-duration) var(--acu-easing),
     background-color var(--acu-duration) var(--acu-easing);
 
+  // 生成中流光的配色：浅色下压淡，深色下贴近 VS Code 的暗蓝边 + 亮蓝高光
+  --acu-input-ring-base: rgba(0, 122, 204, 0.32);
+  --acu-input-comet: #0b84c4;
+  --acu-input-comet-glow: rgba(56, 189, 248, 0.9);
+  --acu-input-glow-opacity: 0.5;
+  --acu-input-focus-soft: rgba(0, 122, 204, 0.16);
+
+  [data-theme='dark'] & {
+    --acu-input-ring-base: #223d48;
+    --acu-input-comet: #7dd3fc;
+    --acu-input-comet-glow: rgba(79, 193, 255, 0.9);
+    --acu-input-glow-opacity: 0.65;
+    --acu-input-focus-soft: rgba(79, 193, 255, 0.18);
+  }
+
   &:focus-within {
     border-color: var(--acu-primary);
     // 叠上卡片本身那层阴影，否则聚焦瞬间「浮起来」的感觉会掉下去、像塌了一下
@@ -624,6 +666,17 @@ defineExpose({
     box-shadow: 0 0 0 3px var(--acu-primary-soft);
   }
 
+  // 生成中：底边染成暗蓝，SVG 虚线流光由下面的 .acu-input-ring 负责
+  &.is-generating {
+    border-color: var(--acu-input-ring-base);
+  }
+
+  // 生成中仍要保持键盘聚焦可见：把主色 focus 环换成同色系的蓝
+  &.is-generating:focus-within {
+    border-color: var(--acu-input-ring-base);
+    box-shadow: 0 0 0 3px var(--acu-input-focus-soft), var(--acu-shadow-sm);
+  }
+
   &.is-disabled {
     opacity: 0.6;
     pointer-events: none;
@@ -634,6 +687,57 @@ defineExpose({
       pointer-events: auto;
     }
   }
+}
+
+// —— 生成中的流光：SVG 描边虚线沿圆角矩形匀速走 ——
+.acu-input-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s var(--acu-easing);
+  z-index: 1;
+
+  rect {
+    fill: none;
+    stroke-linecap: round;
+    // CSS 优先；老浏览器回落到模板里的 rx/ry 属性
+    rx: var(--acu-radius-xl);
+    ry: var(--acu-radius-xl);
+  }
+}
+
+.acu-input-ring__glow,
+.acu-input-ring__core {
+  stroke-dashoffset: 0;
+}
+
+.acu-input-ring__glow {
+  stroke: var(--acu-input-comet-glow);
+  stroke-width: 4;
+  stroke-dasharray: 90 910;
+  opacity: var(--acu-input-glow-opacity);
+  // 只糊 4px：只做贴着边的一道窄光，不再是一大片外圈
+  filter: blur(4px);
+}
+
+.acu-input-ring__core {
+  stroke: var(--acu-input-comet);
+  stroke-width: 1.1;
+  stroke-dasharray: 46 954;
+  opacity: 0.95;
+}
+
+.acu-input-wrap.is-generating .acu-input-ring {
+  opacity: 1;
+}
+
+.acu-input-wrap.is-generating .acu-input-ring__glow,
+.acu-input-wrap.is-generating .acu-input-ring__core {
+  animation: acu-input-ring-run 7s linear infinite;
 }
 
 .acu-input-drop-hint {
