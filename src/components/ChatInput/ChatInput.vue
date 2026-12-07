@@ -678,15 +678,15 @@ defineExpose({
     background-color var(--acu-duration) var(--acu-easing);
 
   // 生成中流光的配色：浅色下压淡，深色下贴近 VS Code 的暗蓝边 + 亮蓝高光
-  --acu-input-ring-base: rgba(0, 122, 204, 0.32);
-  --acu-input-comet: #0b84c4;
-  --acu-input-comet-glow: rgba(56, 189, 248, 0.9);
+  --acu-input-ring-base: rgba(0, 122, 204, 0.26);
+  --acu-input-comet: #4aa6d8;
+  --acu-input-comet-glow: rgba(96, 200, 255, 0.75);
   --acu-input-focus-soft: rgba(0, 122, 204, 0.16);
 
   [data-theme='dark'] & {
     --acu-input-ring-base: #223d48;
-    --acu-input-comet: #7dd3fc;
-    --acu-input-comet-glow: rgba(79, 193, 255, 0.9);
+    --acu-input-comet: #a8e3ff;
+    --acu-input-comet-glow: rgba(125, 211, 252, 0.8);
     --acu-input-focus-soft: rgba(79, 193, 255, 0.18);
   }
 
@@ -759,7 +759,8 @@ defineExpose({
 }
 
 .acu-input-wrap.is-generating .acu-input-ring rect {
-  animation: acu-input-ring-run 7s linear infinite;
+  // 5.5s 一圈：比初版的 7s 稍快一点，宽输入框上看起来更有「在跑」的感觉
+  animation: acu-input-ring-run 5.5s linear infinite;
 }
 
 .acu-input-drop-hint {
