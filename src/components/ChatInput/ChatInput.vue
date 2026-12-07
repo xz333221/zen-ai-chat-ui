@@ -265,10 +265,24 @@
       生成中的边框流光：虚线沿圆角矩形路径匀速走。
       用 SVG 而不是 conic-gradient —— conic 是角速度均匀，宽输入框上扫过长边
       线速度快、扫过短边又很慢，会给人一种「忽快忽慢」的感觉（用户 2026-12-07 反馈）。
+
+      多条同心虚线叠成一条：长度递增、透明度递减，合成后就是「亮头 → 透明尾巴」
+      的一条渐变光，不再是一亮一暗两条线（见脚本里的 RING_SEGMENTS）。
     -->
     <svg class="acu-input-ring" aria-hidden="true">
-      <rect class="acu-input-ring__glow" width="100%" height="100%" rx="20" ry="20" pathLength="1000" />
-      <rect class="acu-input-ring__core" width="100%" height="100%" rx="20" ry="20" pathLength="1000" />
+      <g class="acu-input-ring__trail">
+        <rect
+          v-for="(seg, i) in RING_SEGMENTS"
+          :key="i"
+          width="100%"
+          height="100%"
+          rx="20"
+          ry="20"
+          pathLength="1000"
+          :stroke-dasharray="`${seg.dash} ${1000 - seg.dash}`"
+          :opacity="seg.opacity"
+        />
+      </g>
     </svg>
   </div>
 </template>
@@ -587,6 +601,24 @@ function onDrop(e: DragEvent) {
   if (files.length) addFiles(files)
 }
 
+/**
+ * 生成中流光的「彗尾」分层。
+ *
+ * 同一段路径上叠 8 条虚线：第 i 条比前一条长一截、透明度是 1/i。
+ * 合成后每一截的不透明度正好线性衰减（1 → 7/8 → … → 1/8 → 0），
+ * 视觉上是一条亮头到透明的渐变光，而不是两条分明的光线。
+ */
+const RING_SEGMENTS = [
+  { dash: 18, opacity: 1 },
+  { dash: 35, opacity: 1 / 2 },
+  { dash: 53, opacity: 1 / 3 },
+  { dash: 70, opacity: 1 / 4 },
+  { dash: 88, opacity: 1 / 5 },
+  { dash: 105, opacity: 1 / 6 },
+  { dash: 123, opacity: 1 / 7 },
+  { dash: 140, opacity: 1 / 8 }
+]
+
 onMounted(() => autoResize())
 
 defineExpose({
@@ -614,14 +646,20 @@ defineExpose({
 // 为什么不再用博客里的 conic-gradient：conic 是「角速度」均匀，在宽输入框上，
 // 高光扫过上下长边时线速度很快、扫过左右短边时又很慢，看起来忽快忽慢。
 // 这里改用 SVG 描边虚线：stroke-dashoffset 沿圆角矩形路径前进，路径长度均匀，
-// 每一段的速度完全一致；虚线短、模糊半径小，光晕也不会铺成一大圈。
+// 每一段的速度完全一致。
+//
+// 彗尾由多条同路径、同线宽的虚线叠成：长度一个比一个长、透明度按 1/n 递减。
+// 叠在「亮头」后面的每一层都只多露一截，合成出来的不透明度是线性递减的 ——
+// 视觉上就是一条从亮到透明的渐变光，而不是两条分明的线。
+// 方向：动画把 dashoffset 从 0 加到 1000（逆时针移动），短的那截在前，
+// 长而淡的尾巴留在后面。
 // ============================================================
 @keyframes acu-input-ring-run {
   from {
     stroke-dashoffset: 0;
   }
   to {
-    stroke-dashoffset: -1000;
+    stroke-dashoffset: 1000;
   }
 }
 
@@ -643,14 +681,12 @@ defineExpose({
   --acu-input-ring-base: rgba(0, 122, 204, 0.32);
   --acu-input-comet: #0b84c4;
   --acu-input-comet-glow: rgba(56, 189, 248, 0.9);
-  --acu-input-glow-opacity: 0.5;
   --acu-input-focus-soft: rgba(0, 122, 204, 0.16);
 
   [data-theme='dark'] & {
     --acu-input-ring-base: #223d48;
     --acu-input-comet: #7dd3fc;
     --acu-input-comet-glow: rgba(79, 193, 255, 0.9);
-    --acu-input-glow-opacity: 0.65;
     --acu-input-focus-soft: rgba(79, 193, 255, 0.18);
   }
 
@@ -703,40 +739,26 @@ defineExpose({
 
   rect {
     fill: none;
+    stroke: var(--acu-input-comet);
+    stroke-width: 1.2;
     stroke-linecap: round;
+    stroke-dashoffset: 0;
     // CSS 优先；老浏览器回落到模板里的 rx/ry 属性
     rx: var(--acu-radius-xl);
     ry: var(--acu-radius-xl);
   }
 }
 
-.acu-input-ring__glow,
-.acu-input-ring__core {
-  stroke-dashoffset: 0;
-}
-
-.acu-input-ring__glow {
-  stroke: var(--acu-input-comet-glow);
-  stroke-width: 4;
-  stroke-dasharray: 90 910;
-  opacity: var(--acu-input-glow-opacity);
-  // 只糊 4px：只做贴着边的一道窄光，不再是一大片外圈
-  filter: blur(4px);
-}
-
-.acu-input-ring__core {
-  stroke: var(--acu-input-comet);
-  stroke-width: 1.1;
-  stroke-dasharray: 46 954;
-  opacity: 0.95;
+// 只给整条光一层很浅的投影：有一点贴边的柔光，但不会再出现第二条模糊光线
+.acu-input-ring__trail {
+  filter: drop-shadow(0 0 2.5px var(--acu-input-comet-glow));
 }
 
 .acu-input-wrap.is-generating .acu-input-ring {
   opacity: 1;
 }
 
-.acu-input-wrap.is-generating .acu-input-ring__glow,
-.acu-input-wrap.is-generating .acu-input-ring__core {
+.acu-input-wrap.is-generating .acu-input-ring rect {
   animation: acu-input-ring-run 7s linear infinite;
 }
 
