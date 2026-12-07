@@ -203,6 +203,18 @@ export interface ToolCall {
 }
 
 /**
+ * 一轮回复里按发生顺序排布的一个片段。
+ *
+ * 默认（合并模式）不产出它：思考 / 工具 / 正文分别汇总到 `reasoning` /
+ * `toolCalls` / `content` 一处渲染。宿主关掉合并时改为产出 timeline，
+ * 让「思考 → 工具 → 回答 → 再思考」的原貌按顺序交错展示。
+ */
+export type MessageTimelineSegment =
+  | { kind: 'reasoning'; text: string }
+  | { kind: 'content'; text: string }
+  | { kind: 'tools'; toolCalls: ToolCall[] }
+
+/**
  * 工具调用展示配置。
  * 同一条 assistant 消息里可能有十几个连续的工具调用，
  * 默认折叠成一组、只展示最新（最后一次）的调用。
@@ -490,6 +502,14 @@ export interface ChatMessage {
   attachments?: ChatAttachment[]
   /** 工具调用列表（仅 assistant 消息） */
   toolCalls?: ToolCall[]
+  /**
+   * 按发生顺序排列的片段（可选）。
+   *
+   * 有值时 MessageBubble 只按它渲染思考 / 工具 / 正文；`reasoning` /
+   * `toolCalls` / `content` 仍保留给复制、文件改动、提示等逻辑。
+   * 没有值时走原来的合并布局。
+   */
+  timeline?: MessageTimelineSegment[]
   /** 创建时间戳 */
   createdAt?: number
   /**

@@ -68,43 +68,85 @@
 
       <!-- 气泡内容区 -->
       <div class="acu-bubble" :class="`is-${message.role}`">
-        <!-- 思考块（仅 assistant） -->
-        <ThinkingBlock
-          v-if="message.role === 'assistant' && effectiveReasoning"
-          :content="effectiveReasoning"
-          :streaming="message.reasoningStatus === 'streaming'"
-          :config="thinkingConfig"
-          :duration-ms="message.meta?.reasoningMs"
-          :started-at="message.reasoningStartedAt"
-          :ended-at="message.reasoningEndedAt"
-        />
+        <!--
+          分段模式（宿主传了 timeline）：按发生顺序渲染思考 / 工具 / 正文。
+          「思考 → 工具 → 回答 → 再思考」是模型真实的工作顺序，合并模式会把它们
+          各自汇总、顺序信息就丢了。这里逐段渲染，段与段之间靠组件自带的间距分开。
+        -->
+        <template v-if="hasTimeline">
+          <template v-for="(seg, idx) in timelineSegments" :key="idx">
+            <ThinkingBlock
+              v-if="seg.kind === 'reasoning'"
+              :content="seg.text"
+              :streaming="isTimelineReasoningStreaming(idx)"
+              :config="thinkingConfig"
+              :duration-ms="isLastSegment(idx) ? message.meta?.reasoningMs : undefined"
+              :started-at="isLastSegment(idx) ? message.reasoningStartedAt : undefined"
+              :ended-at="isLastSegment(idx) ? message.reasoningEndedAt : undefined"
+            />
 
-        <!-- 工具调用（仅 assistant）：多个调用默认折叠，只展示最新一个 -->
-        <div v-if="hasToolCalls" class="acu-bubble-toolcalls">
-          <ToolCallGroup
-            :tool-calls="message.toolCalls || []"
-            :config="toolCallsConfig"
-            :plan-config="planConfig"
-            :ask-user-labels="askUserLabels"
+            <!-- 工具调用（仅 assistant）：多个调用默认折叠，只展示最新一个 -->
+            <div v-else-if="seg.kind === 'tools'" class="acu-bubble-toolcalls">
+              <ToolCallGroup
+                :tool-calls="seg.toolCalls"
+                :config="toolCallsConfig"
+                :plan-config="planConfig"
+                :ask-user-labels="askUserLabels"
+              />
+            </div>
+
+            <!-- 正文 -->
+            <div v-else class="acu-bubble-content">
+              <MarkdownRenderer :source="seg.text" :streaming="isTimelineContentStreaming(idx)" />
+              <span
+                v-if="isTimelineContentStreaming(idx)"
+                class="acu-cursor"
+                aria-hidden="true"
+              ></span>
+            </div>
+          </template>
+        </template>
+
+        <!-- 合并模式（默认）：思考 → 工具 → 正文各自汇总到一处 -->
+        <template v-else>
+          <!-- 思考块（仅 assistant） -->
+          <ThinkingBlock
+            v-if="message.role === 'assistant' && effectiveReasoning"
+            :content="effectiveReasoning"
+            :streaming="message.reasoningStatus === 'streaming'"
+            :config="thinkingConfig"
+            :duration-ms="message.meta?.reasoningMs"
+            :started-at="message.reasoningStartedAt"
+            :ended-at="message.reasoningEndedAt"
           />
-        </div>
 
-        <!-- 正文 -->
-        <div v-if="renderedContent" class="acu-bubble-content">
-          <MarkdownRenderer :source="renderedContent" :streaming="isStreamingContent" />
-          <span
-            v-if="isStreamingContent"
-            class="acu-cursor"
-            aria-hidden="true"
-          ></span>
-        </div>
+          <!-- 工具调用（仅 assistant）：多个调用默认折叠，只展示最新一个 -->
+          <div v-if="hasToolCalls" class="acu-bubble-toolcalls">
+            <ToolCallGroup
+              :tool-calls="message.toolCalls || []"
+              :config="toolCallsConfig"
+              :plan-config="planConfig"
+              :ask-user-labels="askUserLabels"
+            />
+          </div>
 
-        <!-- pending：等待响应 -->
-        <div v-else-if="message.role === 'assistant' && message.status === 'pending'" class="acu-pending">
-          <span class="acu-typing-dots" aria-label="正在思考">
-            <span></span><span></span><span></span>
-          </span>
-        </div>
+          <!-- 正文 -->
+          <div v-if="renderedContent" class="acu-bubble-content">
+            <MarkdownRenderer :source="renderedContent" :streaming="isStreamingContent" />
+            <span
+              v-if="isStreamingContent"
+              class="acu-cursor"
+              aria-hidden="true"
+            ></span>
+          </div>
+
+          <!-- pending：等待响应 -->
+          <div v-else-if="message.role === 'assistant' && message.status === 'pending'" class="acu-pending">
+            <span class="acu-typing-dots" aria-label="正在思考">
+              <span></span><span></span><span></span>
+            </span>
+          </div>
+        </template>
 
         <!-- 错误态 -->
         <div v-if="message.status === 'error'" class="acu-bubble-error">
@@ -254,6 +296,27 @@ const resolvedAssistantAvatar = computed(() => props.message.avatar || props.ass
 const resolvedUserAvatar = computed(() => props.message.avatar || props.userAvatar)
 const hasAttachments = computed(() => !!props.message.attachments?.length)
 const hasToolCalls = computed(() => !!props.message.toolCalls?.length)
+
+// —— 分段（timeline）模式 —— //
+// 宿主传了 timeline 就只按它渲染；没传（默认）走原来的合并布局。
+const timelineSegments = computed(() => props.message.timeline ?? [])
+const hasTimeline = computed(() => timelineSegments.value.length > 0)
+const lastSegmentIndex = computed(() => timelineSegments.value.length - 1)
+function isLastSegment(idx: number) {
+  return idx === lastSegmentIndex.value
+}
+/** 只有**最后一段**思考可能还在流（更早的段都已经定格） */
+function isTimelineReasoningStreaming(idx: number) {
+  return isLastSegment(idx) && props.message.reasoningStatus === 'streaming'
+}
+/** 同理，流式光标只跟在最后一段正文后面 */
+function isTimelineContentStreaming(idx: number) {
+  return (
+    isLastSegment(idx) &&
+    props.message.role === 'assistant' &&
+    props.message.status === 'streaming'
+  )
+}
 
 // 这一轮的「文件改动」：从工具调用参数里解析并按文件合并（见 utils/fileChange）
 const fileChanges = computed(() =>

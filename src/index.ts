@@ -133,6 +133,7 @@ export type {
   ReasoningStatus,
   ChatAttachment,
   ChatMessage,
+  MessageTimelineSegment,
   ToolCall,
   ToolCallStatus,
   FileChange,
