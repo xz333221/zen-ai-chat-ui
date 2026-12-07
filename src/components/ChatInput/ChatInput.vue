@@ -48,8 +48,8 @@
           </svg>
           <span class="acu-input-queue-att-name">{{ item.attachmentNames.join('、') }}</span>
         </span>
-        /* 手动接续：只在「暂停」态给队首 —— 自动接棒时它瞬间就会被发出去，
-             摆出来只会闪一下；暂停（流被中止 / 发送失败）才是它真正的用武之地 */
+        <!-- 手动接续：只在「暂停」态给队首 —— 自动接棒时它瞬间就会被发出去，
+             摆出来只会闪一下；暂停（流被中止 / 发送失败）才是它真正的用武之地 -->
         <button
           v-if="i === 0 && queuePaused"
           type="button"
