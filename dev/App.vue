@@ -513,6 +513,20 @@ const SCHEMA: ConfigGroup[] = [
     ]
   },
   {
+    title: '时间线分段',
+    prop: 'ChatMessage.timeline',
+    desc: '关掉「合并为一整轮」后，MessageBubble 按 timeline 逐段渲染（思考 → 工具 → 回答 → 再思考），顺序就是模型真实的工作顺序。',
+    fields: [
+      {
+        key: 'timelineMerge',
+        label: '合并为一整轮',
+        field: 'timeline',
+        type: 'bool',
+        hint: '默认 true（合并布局：思考/工具/正文各汇总一处）；关闭后演示流按发生顺序写 timeline'
+      }
+    ]
+  },
+  {
     title: '工具调用',
     prop: 'toolCallsConfig',
     desc: '同一条消息里的多个调用默认折叠成一组，只展示最新一个。',
@@ -812,6 +826,9 @@ const DEFAULTS = {
   thinkExpanded: 'default' as 'default' | 'true' | 'false',
   thinkShowDuration: true,
 
+  // 时间线分段：开 = 合并布局（历史行为），关 = 按发生顺序逐段渲染
+  timelineMerge: true,
+
   // 工具调用
   toolGroup: true,
   toolCollapseThreshold: 2,
@@ -899,6 +916,44 @@ function toggleMulti(key: string, value: string) {
   else arr.push(value)
 }
 
+// —— 时间线分段（演示） —— //
+// 关掉「合并为一整轮」后，演示流把增量按发生顺序同时写进 message.timeline ——
+// 与宿主的实时分段同一口径（宿主那边由 SSE 事件驱动，这里用最直白的方式演）。
+// 组件本身只认 timeline，怎么产生是宿主的事。
+
+function demoTimeline(msg: ChatMessage) {
+  return msg.timeline ?? (msg.timeline = [])
+}
+
+/** 追加一段思考 / 正文：同类型相邻就拼接，避免切得稀碎 */
+function demoAppend(msg: ChatMessage, type: 'reasoning' | 'content', delta: string) {
+  streaming.append(msg, { type, delta })
+  if (cfg.timelineMerge) return
+  const tl = demoTimeline(msg)
+  const last = tl[tl.length - 1]
+  if (last && last.kind !== 'tools' && last.kind === type) last.text += delta
+  else tl.push({ kind: type, text: delta })
+}
+
+/** 挂上一组工具调用（替换）。timeline 段引用同一数组，后续 push / 状态更新会自动反映 */
+function demoSetToolCalls(msg: ChatMessage, calls: ToolCall[]) {
+  msg.toolCalls = calls
+  if (cfg.timelineMerge) return
+  // 段里存的必须是 msg.toolCalls 这个（响应式）数组本身：计划演示会继续 push，
+  // 存副本的话后续工具在分段视图里就丢了
+  demoTimeline(msg).push({ kind: 'tools', toolCalls: msg.toolCalls as ToolCall[] })
+}
+
+/** 追加一组新的工具调用（前后可能夹着新的思考段），只把这一组放进新段 */
+function demoAddToolCalls(msg: ChatMessage, calls: ToolCall[]) {
+  msg.toolCalls = [...(msg.toolCalls ?? []), ...calls]
+  if (cfg.timelineMerge) return
+  const tl = demoTimeline(msg)
+  const last = tl[tl.length - 1]
+  if (last && last.kind === 'tools') last.toolCalls.push(...calls)
+  else tl.push({ kind: 'tools', toolCalls: calls })
+}
+
 const themeLabel = computed(
   () => ({ light: '浅色', dark: '深色', auto: '跟随系统' })[cfg.theme] ?? cfg.theme
 )
@@ -936,7 +991,8 @@ const presetQuestions: PresetQuestion[] = [
   { id: 'q8', label: '多轮对话（侧边条）', prompt: '一次性铺出多轮对话，用来演示左侧那列消息条' },
   { id: 'q9', label: '向用户提问（ask_user）', prompt: '演示提问面板：单选 / 多选 / 自由输入' },
   { id: 'q10', label: '计划工具（update_plan）', prompt: '帮我把这个仓库的计划列出来' },
-  { id: 'q11', label: '文件改动（随轮次 + 折叠）', prompt: '改一下这几个文件的样式' }
+  { id: 'q11', label: '文件改动（随轮次 + 折叠）', prompt: '改一下这几个文件的样式' },
+  { id: 'q12', label: '时间线分段（多段思考/工具）', prompt: '演示时间线分段：多段思考与工具交错' }
 ]
 
 // —— 提问面板演示 ——
@@ -1298,6 +1354,11 @@ function settle(msg: ChatMessage, e: unknown) {
     finishWithUsage(msg)
     const tail = '\n\n*（已停止生成）*'
     msg.content = msg.content ? msg.content + tail : tail.trim()
+    // 分段视图里也要看到停止标记（与正文同一个收尾口径）
+    if (!cfg.timelineMerge) {
+      const tl = demoTimeline(msg)
+      tl.push({ kind: 'content', text: tail })
+    }
     // 中止 = 队列也停在这儿（内容保留），等用户点「立即发送」再继续 —— 与 zen-gitsync 同一口径：
     // 暂停标记在本轮真的收尾时才置，而不是点下停止的那一瞬间（否则会出现"已暂停"和停止按钮同时在场的一帧）
     if (demoQueue.value.length) cfg.queuePaused = true
@@ -1343,6 +1404,8 @@ async function onSend({ text, files }: { text: string; files: SelectedFile[] }) 
     await runPlanToolDemo(assistant)
   } else if (text === '改一下这几个文件的样式') {
     await runFileChangeDemo(assistant)
+  } else if (text === '演示时间线分段：多段思考与工具交错') {
+    await runTimelineDemo(assistant)
   } else {
     await runMockStream(assistant, text)
   }
@@ -1396,6 +1459,8 @@ function onRetry(msg: ChatMessage) {
   msg.reasoning = ''
   msg.reasoningStatus = undefined
   msg.error = undefined
+  // 分段视图同样要从零开始：不清掉的话，重试会接在上一轮的段后面
+  msg.timeline = undefined
   // 计时状态必须一起清掉，否则新一次生成算出来的耗时是从上一次开始算的
   resetStreamTiming(msg)
   runMockStream(msg, '重新生成')
@@ -1410,7 +1475,7 @@ async function runLongThinkingDemo(msg: ChatMessage) {
     msg.status = 'streaming'
     msg.reasoningStatus = 'streaming'
     for (const ch of buildLongReasoning()) {
-      streaming.append(msg, { type: 'reasoning', delta: ch })
+      demoAppend(msg, 'reasoning', ch)
       await sleep(3)
     }
     msg.reasoningStatus = 'done'
@@ -1423,7 +1488,7 @@ async function runLongThinkingDemo(msg: ChatMessage) {
       '- 滚动到边界不会把外层消息列表一起带走\n\n' +
       '如果不想被截断，传 `:thinking-config="{ scrollable: false }"` 即可恢复成全部铺开。'
     for (const ch of content) {
-      streaming.append(msg, { type: 'content', delta: ch })
+      demoAppend(msg, 'content', ch)
       await sleep(12)
     }
     finishWithUsage(msg)
@@ -1470,7 +1535,7 @@ async function runMockStream(msg: ChatMessage, _userText: string) {
     const reasoning = buildReasoning()
     msg.reasoningStatus = 'streaming'
     for (const ch of reasoning) {
-      streaming.append(msg, { type: 'reasoning', delta: ch })
+      demoAppend(msg, 'reasoning', ch)
       await sleep(6 + Math.random() * 14)
     }
     msg.reasoningStatus = 'done'
@@ -1478,7 +1543,7 @@ async function runMockStream(msg: ChatMessage, _userText: string) {
 
     const content = buildAnswer()
     for (const ch of content) {
-      streaming.append(msg, { type: 'content', delta: ch })
+      demoAppend(msg, 'content', ch)
       await sleep(4 + Math.random() * 10)
     }
     finishWithUsage(msg)
@@ -1501,14 +1566,14 @@ async function runToolCallDemo(msg: ChatMessage) {
     msg.reasoningStatus = 'streaming'
     const reasoning = '用户问的是天气，需要调用 get_weather 工具拉取北京实时数据。'
     for (const ch of reasoning) {
-      streaming.append(msg, { type: 'reasoning', delta: ch })
+      demoAppend(msg, 'reasoning', ch)
       await sleep(8)
     }
     msg.reasoningStatus = 'done'
     await sleep(200)
 
     // 2) 推送工具调用（running 状态）。所有后续变更都通过 msg 改，强制走 Vue 的 reactive proxy
-    msg.toolCalls = [
+    demoSetToolCalls(msg, [
       {
         id: uid('tc'),
         name: 'get_weather',
@@ -1516,7 +1581,7 @@ async function runToolCallDemo(msg: ChatMessage) {
         arguments: JSON.stringify({ city: '北京', unit: 'celsius' }, null, 2),
         status: 'running'
       }
-    ]
+    ])
     await sleep(1200)
 
     // 3) 标记完成 + 回填结果（通过 msg proxy 直接改，避免绕开响应式）
@@ -1540,7 +1605,7 @@ async function runToolCallDemo(msg: ChatMessage) {
       '已为你查询：**北京** 当前 **晴**，气温 **22°C**，湿度 41%。\n\n' +
       '> 工具返回时间：2026-07-31 14:00'
     for (const ch of content) {
-      streaming.append(msg, { type: 'content', delta: ch })
+      demoAppend(msg, 'content', ch)
       await sleep(8)
     }
     finishWithUsage(msg)
@@ -1588,13 +1653,13 @@ async function runFileChangeDemo(msg: ChatMessage) {
       }
     ]
 
-    msg.toolCalls = calls.map((call) => ({
+    demoSetToolCalls(msg, calls.map((call) => ({
       id: uid('tc'),
       name: call.name,
       argsPreview: (call.args as { path: string }).path,
       arguments: JSON.stringify(call.args),
       status: 'running' as const
-    }))
+    })))
 
     for (let i = 0; i < msg.toolCalls.length; i += 1) {
       await sleep(320)
@@ -1610,7 +1675,7 @@ async function runFileChangeDemo(msg: ChatMessage) {
       '- `FileChangeList.vue`：默认走抽屉\n' +
       '- `prose.css`：新增 diff 行样式'
     for (const ch of content) {
-      streaming.append(msg, { type: 'content', delta: ch })
+      demoAppend(msg, 'content', ch)
       await sleep(6)
     }
 
@@ -1631,7 +1696,7 @@ async function runMultiToolCallDemo(msg: ChatMessage) {
     msg.reasoningStatus = 'streaming'
     const reasoning = '项目报错涉及多个文件，先定位 TailwindCSS 版本冲突，再逐一读取相关配置。'
     for (const ch of reasoning) {
-      streaming.append(msg, { type: 'reasoning', delta: ch })
+      demoAppend(msg, 'reasoning', ch)
       await sleep(6)
     }
     msg.reasoningStatus = 'done'
@@ -1656,13 +1721,13 @@ async function runMultiToolCallDemo(msg: ChatMessage) {
     ]
 
     // 1) 先一次性挂上 running 列表（模拟模型一次性下发多个 tool_call）
-    msg.toolCalls = steps.map((s) => ({
+    demoSetToolCalls(msg, steps.map((s) => ({
       id: uid('tc'),
       name: s.name,
       argsPreview: s.argsPreview,
       arguments: s.argsPreview,
       status: 'running' as const
-    }))
+    })))
 
     // 2) 逐个完成，模拟真实执行节奏
     for (let i = 0; i < steps.length; i++) {
@@ -1677,7 +1742,7 @@ async function runMultiToolCallDemo(msg: ChatMessage) {
       '排查完成：根因是 **TailwindCSS v4** 的 `@tailwind` 指令在 v4 中已废弃，\n\n' +
       '已在 `src/styles/index.scss` 中改为 `@import "tailwindcss";`，构建通过 ✅'
     for (const ch of content) {
-      streaming.append(msg, { type: 'content', delta: ch })
+      demoAppend(msg, 'content', ch)
       await sleep(8)
     }
     finishWithUsage(msg)
@@ -1699,7 +1764,7 @@ async function runPlanToolDemo(msg: ChatMessage) {
     msg.reasoningStatus = 'streaming'
     const reasoning = '任务横跨组件库与宿主两处，先把要做的事拆成可核对的步骤，再逐步推进。'
     for (const ch of reasoning) {
-      streaming.append(msg, { type: 'reasoning', delta: ch })
+      demoAppend(msg, 'reasoning', ch)
       await sleep(6)
     }
     msg.reasoningStatus = 'done'
@@ -1709,7 +1774,7 @@ async function runPlanToolDemo(msg: ChatMessage) {
     const planArgs = (steps: unknown[], explanation: string) =>
       JSON.stringify({ steps, explanation })
 
-    msg.toolCalls = [
+    demoSetToolCalls(msg, [
       {
         id: uid('tc'),
         name: 'update_plan',
@@ -1725,7 +1790,7 @@ async function runPlanToolDemo(msg: ChatMessage) {
         status: 'done',
         result: '已记录 3 步（1 进行中 / 1 完成 / 1 待办）'
       }
-    ] as ToolCall[]
+    ] as ToolCall[])
 
     const others: Array<{ name: string; argsPreview: string; result: string }> = [
       { name: 'read_file', argsPreview: 'path=src/components/ToolCallGroup/ToolCallGroup.vue', result: '// 折叠态只保留最新一个工具调用\n...' },
@@ -1771,7 +1836,79 @@ async function runPlanToolDemo(msg: ChatMessage) {
       '计划已更新：**3 步全部推进**，其中 2 步完成。\n\n' +
       '注意计划块在工具组**折叠时依然常驻** —— 折叠只藏别的工具调用，不会把当前计划折没。'
     for (const ch of content) {
-      streaming.append(msg, { type: 'content', delta: ch })
+      demoAppend(msg, 'content', ch)
+      await sleep(8)
+    }
+    finishWithUsage(msg)
+  } catch (e) {
+    settle(msg, e)
+  } finally {
+    busy.value = false
+  }
+}
+
+// —— 演示：时间线分段（多段思考与工具交错） ——
+// 合并布局会把所有思考收到顶部、所有工具收在中间；关掉「合并为一整轮」后，
+// MessageBubble 按 timeline 逐段渲染：思考 → 工具 → 再思考 → 工具 → 回答。
+async function runTimelineDemo(msg: ChatMessage) {
+  busy.value = true
+  abortRequested = false
+  try {
+    await sleep(360)
+    msg.status = 'streaming'
+
+    // 第一段思考
+    msg.reasoningStatus = 'streaming'
+    for (const ch of '先确认要查什么：用户要北京天气，需要调用天气工具。') {
+      demoAppend(msg, 'reasoning', ch)
+      await sleep(6)
+    }
+    msg.reasoningStatus = 'done'
+    await sleep(200)
+
+    // 第一个工具
+    const tc1 = reactive<ToolCall>({
+      id: uid('tc'),
+      name: 'get_weather',
+      argsPreview: 'city=北京',
+      arguments: JSON.stringify({ city: '北京' }, null, 2),
+      status: 'running'
+    })
+    demoAddToolCalls(msg, [tc1])
+    await sleep(700)
+    tc1.status = 'done'
+    tc1.result = '{"city":"北京","temp":22,"condition":"晴"}'
+    await sleep(180)
+
+    // 第二段思考：拿到结果后再想一次（这一段的「位置」只在分段模式里看得出来）
+    msg.reasoningStatus = 'streaming'
+    for (const ch of '温度拿到了。回答里还差湿度和空气质量，再查一次。') {
+      demoAppend(msg, 'reasoning', ch)
+      await sleep(6)
+    }
+    msg.reasoningStatus = 'done'
+    await sleep(180)
+
+    // 第二个工具
+    const tc2 = reactive<ToolCall>({
+      id: uid('tc'),
+      name: 'get_air_quality',
+      argsPreview: 'city=北京',
+      arguments: JSON.stringify({ city: '北京' }, null, 2),
+      status: 'running'
+    })
+    demoAddToolCalls(msg, [tc2])
+    await sleep(700)
+    tc2.status = 'done'
+    tc2.result = '{"aqi":42,"humidity":41}'
+    await sleep(180)
+
+    // 正文
+    const content =
+      '查询完成：**北京** 当前 **晴**，**22°C**，湿度 41%，空气质量优（AQI 42）。\n\n' +
+      '这条回答在「合并为一整轮」开 / 关下的布局不同：关掉后，两段思考各自留在它发生的位置。'
+    for (const ch of content) {
+      demoAppend(msg, 'content', ch)
       await sleep(8)
     }
     finishWithUsage(msg)
