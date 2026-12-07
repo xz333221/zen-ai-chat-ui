@@ -280,6 +280,7 @@
           ry="20"
           pathLength="1000"
           :stroke-dasharray="`${seg.dash} ${1000 - seg.dash}`"
+          :style="{ '--seg-len': seg.dash }"
           :opacity="seg.opacity"
         />
       </g>
@@ -651,15 +652,17 @@ defineExpose({
 // 彗尾由多条同路径、同线宽的虚线叠成：长度一个比一个长、透明度按 1/n 递减。
 // 叠在「亮头」后面的每一层都只多露一截，合成出来的不透明度是线性递减的 ——
 // 视觉上就是一条从亮到透明的渐变光，而不是两条分明的线。
-// 方向：动画把 dashoffset 从 0 加到 1000（逆时针移动），短的那截在前，
-// 长而淡的尾巴留在后面。
+//
+// 每条虚线的起跑点按自身长度往后退（--seg-len），让它们的**末端对齐**：
+// dashoffset 从 len 走到 len-1000，末端沿路径正向（顺时针）移动，短而亮的头
+// 在前、长而淡的尾拖在后。直接 0 → -1000 虽然也是顺时针，但尾巴会跑到前面。
 // ============================================================
 @keyframes acu-input-ring-run {
   from {
-    stroke-dashoffset: 0;
+    stroke-dashoffset: var(--seg-len, 0);
   }
   to {
-    stroke-dashoffset: 1000;
+    stroke-dashoffset: calc(var(--seg-len, 0) - 1000);
   }
 }
 
