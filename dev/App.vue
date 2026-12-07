@@ -173,6 +173,7 @@
         :message-meta-config="messageMetaConfig"
         :message-rail-config="messageRailConfig"
         :max-width="demoMaxWidth"
+        @send="onSend"
         @select="onSelect"
         @retry="onRetry"
         @followup-select="onFollowupSelect"
@@ -1448,7 +1449,9 @@ function seedMultiTurnDemo() {
 }
 
 function onFollowupSelect(q: PresetQuestion, _source: ChatMessage) {
-  // 这里仅打印：ChatContainer 已经默认会发出 send 事件
+  // 追问的自动发送由 ChatContainer 的 send 事件兜住（见模板上的 @send）：
+  // followup.autoSend 默认 true，点击后组件会 emit send，宿主按普通消息处理。
+  // 这里只留一条日志，方便调试点击命中。
   // eslint-disable-next-line no-console
   console.log('[followup clicked]', q)
 }
