@@ -192,6 +192,7 @@
         <!-- 注意 disabled **不再**跟着 busy 走：生成中要能打字排队（这是这个演示的重点）。
              想看禁用态用配置面板的「强制 disabled」。 -->
         <ChatInput
+          ref="inputRef"
           :placeholder="inputPlaceholder"
           :disabled="cfg.forceDisabled"
           :generating="busy || cfg.forceGenerating"
@@ -204,6 +205,7 @@
           @send="onSend"
           @stop="onStop"
           @unqueue="onUnqueue"
+          @edit-queued="onEditQueued"
           @flush-queued="flushQueued(true)"
         />
       </div>
@@ -276,6 +278,8 @@ import {
 const messages = ref<ChatMessage[]>([])
 const streaming = useStreaming()
 const busy = ref(false)
+// 常驻输入框：排队消息「编辑」时把正文 / 附件填回来（fillDraft）
+const inputRef = ref<InstanceType<typeof ChatInput> | null>(null)
 
 /**
  * ============================================================
@@ -304,6 +308,15 @@ function onUnqueue(id: string) {
   const i = demoQueue.value.findIndex(q => q.id === id)
   if (i >= 0) demoQueue.value.splice(i, 1)
   if (!demoQueue.value.length) cfg.queuePaused = false
+}
+
+/** 编辑排队消息：取出队列项，把正文与附件一起填回输入框（宿主自己管队列） */
+function onEditQueued(id: string) {
+  const i = demoQueue.value.findIndex(q => q.id === id)
+  if (i < 0) return
+  const [item] = demoQueue.value.splice(i, 1)
+  if (!demoQueue.value.length) cfg.queuePaused = false
+  inputRef.value?.fillDraft(item.text, item.files)
 }
 
 /**

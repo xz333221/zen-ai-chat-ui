@@ -67,6 +67,7 @@
     <!-- 输入框：showInput=false 时不渲染，由宿主自己摆在别处（VSCode 式底部常驻） -->
     <div v-if="showInput" class="acu-chat-footer">
       <ChatInput
+        ref="inputRef"
         :placeholder="placeholder"
         :disabled="disabled"
         :generating="generating"
@@ -81,6 +82,7 @@
         @send="onSend"
         @stop="$emit('stop')"
         @unqueue="(id) => $emit('unqueue', id)"
+        @edit-queued="(id) => $emit('edit-queued', id)"
         @flush-queued="$emit('flush-queued')"
       />
     </div>
@@ -409,6 +411,8 @@ const emit = defineEmits<{
   (e: 'stop'): void
   /** 从排队条带里移除一条（id 原样回传；只有开了 `allowQueue` 才会发生） */
   (e: 'unqueue', id: string): void
+  /** 编辑一条排队消息（id 原样回传；宿主取回后可用 fillDraft 填回输入框） */
+  (e: 'edit-queued', id: string): void
   /** 暂停态下点了队首的「立即发送」：请宿主立刻把那条发出去 */
   (e: 'flush-queued'): void
   /** 用户回答了提问面板：单选 1 项、多选 N 项，自由输入作为额外一项 */
@@ -416,6 +420,8 @@ const emit = defineEmits<{
 }>()
 
 const listRef = ref<InstanceType<typeof MessageList> | null>(null)
+// 内置输入框：排队消息「编辑」时宿主通过 fillDraft 把内容填回来
+const inputRef = ref<InstanceType<typeof ChatInput> | null>(null)
 
 // —— 主题解析 ——
 // 'auto' 要读 prefers-color-scheme，逻辑和宿主自己放输入框时用的是同一份
@@ -440,7 +446,13 @@ function onFollowupSelect(q: PresetQuestion, source: ChatMessage) {
 }
 
 defineExpose({
-  scrollToBottom: (smooth?: boolean) => listRef.value?.scrollToBottom(smooth)
+  scrollToBottom: (smooth?: boolean) => listRef.value?.scrollToBottom(smooth),
+  /**
+   * 把内容填回内置输入框（输入框由 ChatContainer 渲染时才有）。
+   * 宿主处理「编辑排队消息」时拿到完整附件后调它；`showInput=false` 时是空操作，
+   * 那种场景宿主自己持有 ChatInput 实例（用 ChatInput 暴露的同名方法）。
+   */
+  fillDraft: (text: string, files: SelectedFile[] = []) => inputRef.value?.fillDraft(text, files)
 })
 </script>
 

@@ -48,14 +48,30 @@
           </svg>
           <span class="acu-input-queue-att-name">{{ item.attachmentNames.join('、') }}</span>
         </span>
-        <!-- 手动接续：只在「暂停」态给队首 —— 自动接棒时它瞬间就会被发出去，
-             摆出来只会闪一下；暂停（流被中止 / 发送失败）才是它真正的用武之地 -->
+        /* 手动接续：只在「暂停」态给队首 —— 自动接棒时它瞬间就会被发出去，
+             摆出来只会闪一下；暂停（流被中止 / 发送失败）才是它真正的用武之地 */
         <button
           v-if="i === 0 && queuePaused"
           type="button"
           class="acu-input-queue-btn"
           @click="emit('flush-queued')"
         >{{ queueText.flush }}</button>
+        <!--
+          编辑：把这条从队列里取回来、填进输入框（宿主持有队列本体，
+          这里只把 id 抛出去；怎么取、怎么填由宿主决定）。
+          生成中也允许编辑 —— 这正是"排队时发现打错字"的场景。
+        -->
+        <button
+          type="button"
+          class="acu-input-queue-edit"
+          :title="queueText.edit"
+          :aria-label="queueText.edit"
+          @click="emit('edit-queued', item.id)"
+        >
+          <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" />
+          </svg>
+        </button>
         <button
           type="button"
           class="acu-input-queue-remove"
@@ -379,6 +395,11 @@ const emit = defineEmits<{
   (e: 'stop'): void
   /** 从队列里移除一条（id 原样回传） */
   (e: 'unqueue', id: string): void
+  /**
+   * 编辑一条排队消息（id 原样回传）。
+   * 宿主应从队列取出该条，把正文 / 附件填回输入框（见 fillDraft）。
+   */
+  (e: 'edit-queued', id: string): void
   /** 暂停态下手动接续：请宿主立刻发队首那条 */
   (e: 'flush-queued'): void
 }>()
@@ -476,6 +497,7 @@ const queueText = computed(() => ({
   pausedHint: props.queueLabels.pausedHint || '已暂停，点「立即发送」继续',
   send: props.queueLabels.send || '加入队列',
   flush: props.queueLabels.flush || '立即发送',
+  edit: props.queueLabels.edit || '编辑',
   remove: props.queueLabels.remove || '移出队列'
 }))
 
@@ -638,6 +660,26 @@ defineExpose({
     draft.value = ''
     pendingFiles.value = []
     nextTick(autoResize)
+  },
+  /**
+   * 把一条内容填回输入框（排队消息「编辑」用：宿主从队列取出后调它）。
+   *
+   * 不清空已有草稿 —— 框里已经有字时另起一段接在后面，附件按 id 去重后追加。
+   * 这样「正在打下一句、顺手点开排队里的旧消息改一下」不会把刚打的字弄丢。
+   */
+  fillDraft: (text: string, files: SelectedFile[] = []) => {
+    const nextText = String(text || '')
+    if (nextText) {
+      draft.value = draft.value ? `${draft.value}\n\n${nextText}` : nextText
+    }
+    if (files.length > 0) {
+      const existing = new Set(pendingFiles.value.map(f => f.id))
+      pendingFiles.value = [...pendingFiles.value, ...files.filter(f => !existing.has(f.id))]
+    }
+    nextTick(() => {
+      autoResize()
+      textareaRef.value?.focus()
+    })
   }
 })
 </script>
@@ -896,6 +938,7 @@ defineExpose({
     background: var(--acu-queue-wash, var(--acu-surface-hover));
   }
 }
+.acu-input-queue-edit,
 .acu-input-queue-remove {
   flex-shrink: 0;
   width: 20px;

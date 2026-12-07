@@ -876,6 +876,8 @@ export interface QueueLabels {
   send?: string
   /** 队首「立即发送」按钮文案，默认「立即发送」 */
   flush?: string
+  /** 编辑按钮文案（aria-label / title），默认「编辑」 */
+  edit?: string
   /** 移除按钮文案（aria-label / title），默认「移出队列」 */
   remove?: string
 }
