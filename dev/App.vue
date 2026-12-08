@@ -808,7 +808,7 @@ const SCHEMA: ConfigGroup[] = [
         field: 'modelIcon',
         type: 'text',
         placeholder: '图片 URL / data URI',
-        hint: '模型片左侧的品牌标；留空用通用星标'
+        hint: '模型片左侧的品牌标；留空用通用星标（库不猜服务商，由宿主按接口地址传入）'
       }
     ]
   }
@@ -918,9 +918,9 @@ const DEFAULTS = {
   // 输入框工具条（WorkBuddy 式布局的两片展示）
   gitBranch: 'main',
   model: 'Step-5-Preview',
-  // 演示默认给个彩色品牌标（与宿主 providerLogo 用同一个 CDN）；留空则回落通用星标。
-  // 模型名默认是 Step-5-Preview，这里就配 StepFun 的标，别拿 DeepSeek 的示例图造成错配。
-  modelIcon: 'https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png/dark/stepfun-color.png'
+  // 演示默认不配品牌标：模型名与图标在库这里是两个独立 prop，库不认服务商，
+  // 猜一个牌子反而会错配（比如 Step-5 配成 DeepSeek）。宿主按模型的接口地址解析后再传。
+  modelIcon: ''
 }
 
 const cfg = reactive({ ...DEFAULTS })
