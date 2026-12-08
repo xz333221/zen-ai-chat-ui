@@ -918,8 +918,9 @@ const DEFAULTS = {
   // 输入框工具条（WorkBuddy 式布局的两片展示）
   gitBranch: 'main',
   model: 'Step-5-Preview',
-  // 演示默认给个彩色品牌标（与宿主 providerLogo 用同一个 CDN）；留空则回落通用星标
-  modelIcon: 'https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png/dark/deepseek-color.png'
+  // 演示默认给个彩色品牌标（与宿主 providerLogo 用同一个 CDN）；留空则回落通用星标。
+  // 模型名默认是 Step-5-Preview，这里就配 StepFun 的标，别拿 DeepSeek 的示例图造成错配。
+  modelIcon: 'https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png/dark/stepfun-color.png'
 }
 
 const cfg = reactive({ ...DEFAULTS })
