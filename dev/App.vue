@@ -395,6 +395,9 @@ interface ProviderIconPreset {
   dark: string
 }
 const colorIcon = (name: string) => `${PROVIDER_ICON_CDN}/dark/${name}-color.png`
+// Kimi 直接用组件库内置头像（黑底圆角方块 + 白 K）：lobehub 的彩色标近乎纯白、
+// 单色标又没有底色，都不如这颗在深浅背景下清楚，也和聊天气泡头像保持一致。
+const KIMI_ICON = resolveAvatar('kimi')
 const PROVIDER_ICON_PRESETS: ProviderIconPreset[] = [
   { id: '', label: '无（通用星标）', light: '', dark: '' },
   { id: 'deepseek', label: 'DeepSeek', light: colorIcon('deepseek'), dark: colorIcon('deepseek') },
@@ -402,12 +405,12 @@ const PROVIDER_ICON_PRESETS: ProviderIconPreset[] = [
   { id: 'minimax', label: 'MiniMax', light: colorIcon('minimax'), dark: colorIcon('minimax') },
   { id: 'qwen', label: '阿里 Qwen', light: colorIcon('qwen'), dark: colorIcon('qwen') },
   { id: 'zhipu', label: '智谱 GLM', light: colorIcon('zhipu'), dark: colorIcon('zhipu') },
-  // Kimi 的彩色标几乎是纯白，白底上看不见 —— 单色标按主题取黑 / 白两版
+  // Kimi 用内置头像标（自带黑底圆角方块），不随主题变
   {
     id: 'kimi',
     label: 'Moonshot Kimi',
-    light: `${PROVIDER_ICON_CDN}/light/kimi.png`,
-    dark: `${PROVIDER_ICON_CDN}/dark/kimi.png`
+    light: KIMI_ICON,
+    dark: KIMI_ICON
   },
   { id: 'claude', label: 'Anthropic Claude', light: colorIcon('claude'), dark: colorIcon('claude') },
   { id: 'gemini', label: 'Google Gemini', light: colorIcon('gemini'), dark: colorIcon('gemini') },
