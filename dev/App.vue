@@ -158,8 +158,8 @@
         :welcome-title="cfg.welcomeTitle"
         :welcome-description="cfg.welcomeDescription"
         :assistant-name="cfg.assistantName"
-        :assistant-avatar="resolveAvatar(cfg.assistantAvatar)"
-        :user-avatar="resolveAvatar(cfg.userAvatar)"
+        :assistant-avatar="demoAssistantAvatar"
+        :user-avatar="demoUserAvatar"
         :show-avatar="cfg.showAvatar"
         :theme="cfg.theme"
         :question="demoQuestion"
@@ -380,27 +380,56 @@ interface ConfigGroup {
   fields: ConfigField[]
 }
 
-/** 内置 AI 头像键名——头像输入框给个 datalist，既能选也能填自定义 URL */
-const AVATAR_KEYS = AI_AVATAR_PRESETS.map((p) => p.key)
-
 /**
  * 服务商图标预设（模型片左侧那颗品牌标）。
- * 与宿主 providerLogo 用同一个 CDN；彩色标不随主题变，浅/深色下都能看。
- * Agnes 的官方标 CDN 上没有，直接用它官网图片。
+ * 与宿主 providerLogo 用同一个 CDN。每项给 light / dark 两版地址：
+ * 彩色标两版相同；Kimi 这类单色标必须按主题换（浅色用 light/ 的黑标，
+ * 深色用 dark/ 的白标），否则白底或黑底上会看不见。
  */
-const PROVIDER_ICON_CDN = 'https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png/dark'
-const PROVIDER_ICON_PRESETS: FieldOption[] = [
-  { value: '', label: '无（通用星标）' },
-  { value: `${PROVIDER_ICON_CDN}/deepseek-color.png`, label: 'DeepSeek' },
-  { value: `${PROVIDER_ICON_CDN}/stepfun-color.png`, label: '阶跃星辰 Step' },
-  { value: `${PROVIDER_ICON_CDN}/minimax-color.png`, label: 'MiniMax' },
-  { value: `${PROVIDER_ICON_CDN}/qwen-color.png`, label: '阿里 Qwen' },
-  { value: `${PROVIDER_ICON_CDN}/zhipu-color.png`, label: '智谱 GLM' },
-  { value: `${PROVIDER_ICON_CDN}/kimi-color.png`, label: 'Moonshot Kimi' },
-  { value: `${PROVIDER_ICON_CDN}/claude-color.png`, label: 'Anthropic Claude' },
-  { value: `${PROVIDER_ICON_CDN}/gemini-color.png`, label: 'Google Gemini' },
-  { value: 'https://www.agnes-ai.com/images/logo-icon.png', label: 'Agnes AI' },
-  { value: 'https://www.agnes-ai.cn/images/biglogo.png', label: 'Agnes AI（国内版）' }
+const PROVIDER_ICON_CDN = 'https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png'
+interface ProviderIconPreset {
+  /** 下拉的 value（存进 cfg.modelIcon） */
+  id: string
+  label: string
+  light: string
+  dark: string
+}
+const colorIcon = (name: string) => `${PROVIDER_ICON_CDN}/dark/${name}-color.png`
+const PROVIDER_ICON_PRESETS: ProviderIconPreset[] = [
+  { id: '', label: '无（通用星标）', light: '', dark: '' },
+  { id: 'deepseek', label: 'DeepSeek', light: colorIcon('deepseek'), dark: colorIcon('deepseek') },
+  { id: 'stepfun', label: '阶跃星辰 Step', light: colorIcon('stepfun'), dark: colorIcon('stepfun') },
+  { id: 'minimax', label: 'MiniMax', light: colorIcon('minimax'), dark: colorIcon('minimax') },
+  { id: 'qwen', label: '阿里 Qwen', light: colorIcon('qwen'), dark: colorIcon('qwen') },
+  { id: 'zhipu', label: '智谱 GLM', light: colorIcon('zhipu'), dark: colorIcon('zhipu') },
+  // Kimi 的彩色标几乎是纯白，白底上看不见 —— 单色标按主题取黑 / 白两版
+  {
+    id: 'kimi',
+    label: 'Moonshot Kimi',
+    light: `${PROVIDER_ICON_CDN}/light/kimi.png`,
+    dark: `${PROVIDER_ICON_CDN}/dark/kimi.png`
+  },
+  { id: 'claude', label: 'Anthropic Claude', light: colorIcon('claude'), dark: colorIcon('claude') },
+  { id: 'gemini', label: 'Google Gemini', light: colorIcon('gemini'), dark: colorIcon('gemini') },
+  {
+    id: 'agnes',
+    label: 'Agnes AI',
+    light: 'https://www.agnes-ai.com/images/logo-icon.png',
+    dark: 'https://www.agnes-ai.com/images/logo-icon.png'
+  },
+  {
+    id: 'agnes-cn',
+    label: 'Agnes AI（国内版）',
+    light: 'https://www.agnes-ai.cn/images/biglogo.png',
+    dark: 'https://www.agnes-ai.cn/images/biglogo.png'
+  }
+]
+const PROVIDER_ICON_OPTIONS: FieldOption[] = PROVIDER_ICON_PRESETS.map(p => ({ value: p.id, label: p.label }))
+
+/** 内置头像下拉：key 与 AI_AVATAR_PRESETS 对齐，空 = 组件自带人形/机器人图标 */
+const AVATAR_PRESET_OPTIONS: FieldOption[] = [
+  { value: '', label: '默认（内置图标）' },
+  ...AI_AVATAR_PRESETS.map(p => ({ value: p.key, label: p.name }))
 ]
 
 const SCHEMA: ConfigGroup[] = [
@@ -448,26 +477,40 @@ const SCHEMA: ConfigGroup[] = [
   {
     title: '头像',
     prop: 'assistantAvatar / userAvatar / showAvatar',
-    desc: '可填内置品牌键名或图片 URL。注意：键名要先过 resolveAvatar() 才会变成图片，组件本身只认最终 URL。',
+    desc: '内置品牌头像用下拉选（key 会过 resolveAvatar() 变成图片），也可以填任意图片 URL 覆盖；留空用组件自带图标。',
     fields: [
       { key: 'showAvatar', label: '显示头像', field: 'showAvatar', type: 'bool', hint: '默认 true' },
       {
-        key: 'assistantAvatar',
+        key: 'assistantAvatarPreset',
         label: '模型头像',
         field: 'assistantAvatar',
-        type: 'text',
-        list: AVATAR_KEYS,
-        placeholder: '内置键名或 URL',
-        hint: `内置 ${AVATAR_KEYS.length} 个品牌`
+        type: 'enum',
+        options: AVATAR_PRESET_OPTIONS,
+        hint: '内置品牌头像；切换即生效'
       },
       {
-        key: 'userAvatar',
+        key: 'assistantAvatarCustom',
+        label: '模型头像自定义 URL',
+        field: 'assistantAvatar',
+        type: 'text',
+        placeholder: 'https://… 或 data:…',
+        hint: '非空时覆盖上面的预设'
+      },
+      {
+        key: 'userAvatarPreset',
         label: '用户头像',
         field: 'userAvatar',
+        type: 'enum',
+        options: AVATAR_PRESET_OPTIONS,
+        hint: '内置品牌头像；留空用内置人形图标'
+      },
+      {
+        key: 'userAvatarCustom',
+        label: '用户头像自定义 URL',
+        field: 'userAvatar',
         type: 'text',
-        list: AVATAR_KEYS,
-        placeholder: '内置键名或 URL',
-        hint: '留空用内置人形图标'
+        placeholder: 'https://… 或 data:…',
+        hint: '非空时覆盖上面的预设'
       }
     ]
   },
@@ -827,8 +870,8 @@ const SCHEMA: ConfigGroup[] = [
         label: '服务商图标',
         field: 'modelIcon',
         type: 'enum',
-        options: PROVIDER_ICON_PRESETS,
-        hint: '切换即生效；选「无」回落通用星标（库不猜服务商，由宿主按接口地址传入）'
+        options: PROVIDER_ICON_OPTIONS,
+        hint: '切换即生效；Kimi 等单色标会按主题自动换黑 / 白版本，选「无」回落通用星标'
       },
       {
         key: 'modelIconCustom',
@@ -859,8 +902,10 @@ const DEFAULTS = {
 
   // 头像
   showAvatar: true,
-  assistantAvatar: '',
-  userAvatar: '',
+  assistantAvatarPreset: '',
+  assistantAvatarCustom: '',
+  userAvatarPreset: '',
+  userAvatarCustom: '',
 
   // 附件上传
   uploadEnabled: true,
@@ -1286,10 +1331,25 @@ const demoMaxWidth = computed<string | undefined>(() => {
   return /^\d+(\.\d+)?$/.test(raw) ? `${raw}px` : raw
 })
 
-/** 传给 ChatInput 的最终服务商图标：自定义 URL 优先，其次预设下拉 */
+/** 传给 ChatInput 的最终服务商图标：自定义 URL 优先，其次预设下拉（按当前主题取黑 / 白版） */
 const demoModelIcon = computed(() => {
   const custom = String(cfg.modelIconCustom || '').trim()
-  return custom || String(cfg.modelIcon || '').trim()
+  if (custom) return custom
+  const preset = PROVIDER_ICON_PRESETS.find(p => p.id === cfg.modelIcon)
+  if (!preset) return ''
+  return resolvedTheme.value === 'dark' ? preset.dark : preset.light
+})
+
+/** 模型头像：自定义 URL 优先，其次内置品牌 key（resolveAvatar 把 key 换成 data URL） */
+const demoAssistantAvatar = computed(() => {
+  const custom = String(cfg.assistantAvatarCustom || '').trim()
+  return custom || resolveAvatar(cfg.assistantAvatarPreset)
+})
+
+/** 用户头像：同一套（空串 = 组件自带人形图标） */
+const demoUserAvatar = computed(() => {
+  const custom = String(cfg.userAvatarCustom || '').trim()
+  return custom || resolveAvatar(cfg.userAvatarPreset)
 })
 
 // —— 输入框占位：留空回落到组件默认值 ——
