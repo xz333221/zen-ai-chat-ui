@@ -202,7 +202,7 @@
           :upload-config="uploadConfig"
           :git-branch="cfg.gitBranch.trim() || undefined"
           :model="cfg.model.trim() || undefined"
-          :model-icon="cfg.modelIcon.trim() || undefined"
+          :model-icon="demoModelIcon || undefined"
           @send="onSend"
           @stop="onStop"
           @unqueue="onUnqueue"
@@ -382,6 +382,26 @@ interface ConfigGroup {
 
 /** 内置 AI 头像键名——头像输入框给个 datalist，既能选也能填自定义 URL */
 const AVATAR_KEYS = AI_AVATAR_PRESETS.map((p) => p.key)
+
+/**
+ * 服务商图标预设（模型片左侧那颗品牌标）。
+ * 与宿主 providerLogo 用同一个 CDN；彩色标不随主题变，浅/深色下都能看。
+ * Agnes 的官方标 CDN 上没有，直接用它官网图片。
+ */
+const PROVIDER_ICON_CDN = 'https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png/dark'
+const PROVIDER_ICON_PRESETS: FieldOption[] = [
+  { value: '', label: '无（通用星标）' },
+  { value: `${PROVIDER_ICON_CDN}/deepseek-color.png`, label: 'DeepSeek' },
+  { value: `${PROVIDER_ICON_CDN}/stepfun-color.png`, label: '阶跃星辰 Step' },
+  { value: `${PROVIDER_ICON_CDN}/minimax-color.png`, label: 'MiniMax' },
+  { value: `${PROVIDER_ICON_CDN}/qwen-color.png`, label: '阿里 Qwen' },
+  { value: `${PROVIDER_ICON_CDN}/zhipu-color.png`, label: '智谱 GLM' },
+  { value: `${PROVIDER_ICON_CDN}/kimi-color.png`, label: 'Moonshot Kimi' },
+  { value: `${PROVIDER_ICON_CDN}/claude-color.png`, label: 'Anthropic Claude' },
+  { value: `${PROVIDER_ICON_CDN}/gemini-color.png`, label: 'Google Gemini' },
+  { value: 'https://www.agnes-ai.com/images/logo-icon.png', label: 'Agnes AI' },
+  { value: 'https://www.agnes-ai.cn/images/biglogo.png', label: 'Agnes AI（国内版）' }
+]
 
 const SCHEMA: ConfigGroup[] = [
   {
@@ -806,9 +826,17 @@ const SCHEMA: ConfigGroup[] = [
         key: 'modelIcon',
         label: '服务商图标',
         field: 'modelIcon',
+        type: 'enum',
+        options: PROVIDER_ICON_PRESETS,
+        hint: '切换即生效；选「无」回落通用星标（库不猜服务商，由宿主按接口地址传入）'
+      },
+      {
+        key: 'modelIconCustom',
+        label: '自定义图标 URL',
+        field: 'modelIcon',
         type: 'text',
-        placeholder: '图片 URL / data URI',
-        hint: '模型片左侧的品牌标；留空用通用星标（库不猜服务商，由宿主按接口地址传入）'
+        placeholder: 'https://… 或 data:…',
+        hint: '非空时覆盖上面的预设，方便贴任意品牌图'
       }
     ]
   }
@@ -918,9 +946,9 @@ const DEFAULTS = {
   // 输入框工具条（WorkBuddy 式布局的两片展示）
   gitBranch: 'main',
   model: 'Step-5-Preview',
-  // 演示默认不配品牌标：模型名与图标在库这里是两个独立 prop，库不认服务商，
-  // 猜一个牌子反而会错配（比如 Step-5 配成 DeepSeek）。宿主按模型的接口地址解析后再传。
-  modelIcon: ''
+  // 服务商图标：默认不猜品牌（空 = 通用星标）；调试时用上面的预设下拉或自定义 URL
+  modelIcon: '',
+  modelIconCustom: ''
 }
 
 const cfg = reactive({ ...DEFAULTS })
@@ -1256,6 +1284,12 @@ const demoMaxWidth = computed<string | undefined>(() => {
   const raw = String(cfg.maxWidth).trim()
   if (!raw) return undefined
   return /^\d+(\.\d+)?$/.test(raw) ? `${raw}px` : raw
+})
+
+/** 传给 ChatInput 的最终服务商图标：自定义 URL 优先，其次预设下拉 */
+const demoModelIcon = computed(() => {
+  const custom = String(cfg.modelIconCustom || '').trim()
+  return custom || String(cfg.modelIcon || '').trim()
 })
 
 // —— 输入框占位：留空回落到组件默认值 ——
