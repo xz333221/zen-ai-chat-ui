@@ -397,7 +397,12 @@ interface ProviderIconPreset {
 const colorIcon = (name: string) => `${PROVIDER_ICON_CDN}/dark/${name}-color.png`
 // Kimi 直接用组件库内置头像（黑底圆角方块 + 白 K）：lobehub 的彩色标近乎纯白、
 // 单色标又没有底色，都不如这颗在深浅背景下清楚，也和聊天气泡头像保持一致。
+// 内置头像的 64×64 画布自带 11px 白边（方块只占 42），放进 14px 的模型片后实际只剩
+// ~9px，看起来偏小 —— 这里把 viewBox 裁到方块本身，并去掉头像的白底矩形（方块圆角外
+// 应透明，否则深色工具条上会多出一块白方塊）；聊天头像仍用未裁剪的原图。
 const KIMI_ICON = resolveAvatar('kimi')
+  .replace("viewBox='0 0 64 64'", "viewBox='11 11 42 42'")
+  .replace("%3Crect width='64' height='64' fill='%23ffffff'/%3E", '')
 const PROVIDER_ICON_PRESETS: ProviderIconPreset[] = [
   { id: '', label: '无（通用星标）', light: '', dark: '' },
   { id: 'deepseek', label: 'DeepSeek', light: colorIcon('deepseek'), dark: colorIcon('deepseek') },
