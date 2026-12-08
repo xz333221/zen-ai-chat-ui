@@ -1263,10 +1263,11 @@ defineExpose({
   color: var(--acu-text-muted);
 }
 
-/* 服务商品牌标：与通用星标同尺寸；不同品牌的 PNG 自带留白，contain 保证不裁切 */
+/* 服务商品牌标：比通用星标略大（16 vs 14）—— 品牌图自带留白，小尺寸下更显得缩
+   （Kimi 这类圆角方块尤其明显）。object-fit: contain 保证不同比例的 PNG 不裁切。 */
 .acu-input-chip-img {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   object-fit: contain;
   display: block;
   border-radius: 3px;
