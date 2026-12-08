@@ -79,6 +79,7 @@
         :context-usage="contextUsage"
         :git-branch="gitBranch"
         :model="model"
+        :model-icon="modelIcon"
         @send="onSend"
         @stop="$emit('stop')"
         @unqueue="(id) => $emit('unqueue', id)"
@@ -236,6 +237,8 @@ const props = withDefaults(
     gitBranch?: string
     /** 当前模型名，透传给内置的 ChatInput（工具条上的展示片）。 */
     model?: string
+    /** 模型服务商图标（URL / data URI），透传给内置 ChatInput 的 `modelIcon`。 */
+    modelIcon?: string
     /**
      * 追问建议。
      * - 传数组：静态追问，每条 assistant 完成都展示同样的卡片
@@ -351,6 +354,7 @@ const props = withDefaults(
     contextUsage: null,
     gitBranch: '',
     model: '',
+    modelIcon: '',
     followup: undefined,
     toolCallsConfig: undefined,
     planConfig: undefined,

@@ -202,6 +202,7 @@
           :upload-config="uploadConfig"
           :git-branch="cfg.gitBranch.trim() || undefined"
           :model="cfg.model.trim() || undefined"
+          :model-icon="cfg.modelIcon.trim() || undefined"
           @send="onSend"
           @stop="onStop"
           @unqueue="onUnqueue"
@@ -800,6 +801,14 @@ const SCHEMA: ConfigGroup[] = [
         type: 'text',
         placeholder: '如 Step-5-Preview',
         hint: '工具条右侧展示，不传不渲染'
+      },
+      {
+        key: 'modelIcon',
+        label: '服务商图标',
+        field: 'modelIcon',
+        type: 'text',
+        placeholder: '图片 URL / data URI',
+        hint: '模型片左侧的品牌标；留空用通用星标'
       }
     ]
   }
@@ -908,7 +917,9 @@ const DEFAULTS = {
 
   // 输入框工具条（WorkBuddy 式布局的两片展示）
   gitBranch: 'main',
-  model: 'Step-5-Preview'
+  model: 'Step-5-Preview',
+  // 演示默认给个彩色品牌标（与宿主 providerLogo 用同一个 CDN）；留空则回落通用星标
+  modelIcon: 'https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png/dark/deepseek-color.png'
 }
 
 const cfg = reactive({ ...DEFAULTS })

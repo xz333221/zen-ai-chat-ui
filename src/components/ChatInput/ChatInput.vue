@@ -217,7 +217,9 @@
 
       <span v-if="model" class="acu-input-chip is-model" :title="model">
         <span class="acu-input-chip-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <!-- 宿主传了服务商图标就用它（彩色品牌标），没传维持原来的通用星标 -->
+          <img v-if="modelIcon" class="acu-input-chip-img" :src="modelIcon" alt="" />
+          <svg v-else viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
           </svg>
         </span>
@@ -365,6 +367,14 @@ const props = withDefaults(
      */
     model?: string
     /**
+     * 模型服务商图标（URL / data URI，展示用）。
+     *
+     * 传了就用它替换模型片左侧那颗通用星标；不传维持原样。
+     * 彩色品牌标由宿主按模型的接口地址解析（库不认识服务商清单）。
+     * @default ''
+     */
+    modelIcon?: string
+    /**
      * 上下文占用指示。不传则整条不渲染（且不占位，见模板里的 v-if）。
      *
      * 形状与语义见 `types/index.ts` 的 `ContextUsage` —— 一句话：**宿主算好
@@ -386,7 +396,8 @@ const props = withDefaults(
     maxLength: 4000,
     contextUsage: null,
     gitBranch: '',
-    model: ''
+    model: '',
+    modelIcon: ''
   }
 )
 
@@ -1250,6 +1261,15 @@ defineExpose({
   flex-shrink: 0;
   display: inline-flex;
   color: var(--acu-text-muted);
+}
+
+/* 服务商品牌标：与通用星标同尺寸；不同品牌的 PNG 自带留白，contain 保证不裁切 */
+.acu-input-chip-img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  display: block;
+  border-radius: 3px;
 }
 
 .acu-input-chip-label {
