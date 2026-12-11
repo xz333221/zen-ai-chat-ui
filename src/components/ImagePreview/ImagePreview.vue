@@ -100,33 +100,48 @@ function close() {
   emit('update:visible', false)
 }
 
+/**
+ * 灯箱是模态，键盘事件到此为止。
+ *
+ * 只 preventDefault 不够：宿主应用常把「Esc 关闭浮层」挂在 document 上，
+ * 而 document 的冒泡比 window 的冒泡更早 —— 宿主先收到 Esc 关掉自己的面板，
+ * 才轮到灯箱关自己，用户看到的是「关图顺手把整个面板也关了」。
+ * 所以这里必须 stopPropagation，且监听要挂捕获阶段（见下方 watch）：
+ * window 捕获是整条事件路径的第一个落点，能赶在宿主的 document 监听之前吞掉事件。
+ */
+function consume(e: KeyboardEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+}
+
 function onKeydown(e: KeyboardEvent) {
   if (!props.visible) return
   if (e.key === 'Escape') {
-    e.preventDefault()
+    consume(e)
     close()
   } else if (e.key === 'ArrowLeft') {
-    e.preventDefault()
+    consume(e)
     step(-1)
   } else if (e.key === 'ArrowRight') {
-    e.preventDefault()
+    consume(e)
     step(1)
   }
 }
 
-// 只在打开期间挂 window 监听，避免每条消息都留一个常驻监听
+// 只在打开期间挂 window 监听，避免每条消息都留一个常驻监听。
+// 第三个参数 true = 捕获阶段，配合 onKeydown 里的 stopPropagation 把 Esc 拦在灯箱内。
 watch(
   () => props.visible,
   (visible) => {
     if (typeof window === 'undefined') return
-    if (visible) window.addEventListener('keydown', onKeydown)
-    else window.removeEventListener('keydown', onKeydown)
+    if (visible) window.addEventListener('keydown', onKeydown, true)
+    else window.removeEventListener('keydown', onKeydown, true)
   },
   { immediate: true }
 )
 
 onBeforeUnmount(() => {
-  if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeydown)
+  if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeydown, true)
 })
 </script>
 
