@@ -610,18 +610,39 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
   50% { opacity: 0.25; }
 }
 
+/*
+ * 操作按钮（重命名 / 删除）浮在条目右侧，**不参与布局**：
+ * 之前是 opacity: 0 隐藏 —— 元素照样占着约 50px 宽，标题一直被压短一截
+ * （「看看当前工作区的改动，逐个…」永远显示不全，看着像截断 bug）。
+ * 现在常态完全不占位；hover / 聚焦时按钮淡入，同时把正文的右内边距让出来，
+ * 免得标题文字压在图标底下。
+ * 另一点容易被忽略：绝对定位元素即使在 opacity: 0 时也会吃点击，
+ * 未悬停时必须一起关掉 pointer-events，否则条目右半边点不动。
+ */
 .acu-conv-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: var(--acu-space-0-5);
   padding-right: var(--acu-space-1-5);
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--acu-duration-fast) var(--acu-easing);
 }
 
 .acu-conv-item:hover .acu-conv-actions,
 .acu-conv-item:focus-within .acu-conv-actions {
   opacity: 1;
+  pointer-events: auto;
+}
+
+.acu-conv-item:hover .acu-conv-main,
+.acu-conv-item:focus-within .acu-conv-main {
+  /* 两个 13px 图标 + 各自的 padding + 间距 + 右侧留白 ≈ 50px，留 60px 兜住 */
+  padding-right: 60px;
 }
 
 .acu-conv-action {
