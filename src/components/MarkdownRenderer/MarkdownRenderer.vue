@@ -276,7 +276,7 @@ function onCodeCopyClick(target: HTMLElement) {
 // 非 scoped：v-html 内容需要被命中；用 .acu-md 前缀做作用域隔离
 .acu-md {
   font-size: var(--acu-font-size-md);
-  line-height: var(--acu-line-height);
+  line-height: var(--acu-line-height-relaxed);
   color: var(--acu-bubble-assistant-text);
   word-wrap: break-word;
   overflow-wrap: anywhere;
@@ -330,7 +330,8 @@ function onCodeCopyClick(target: HTMLElement) {
     text-wrap: pretty;
   }
   li::marker {
-    color: var(--acu-text-muted);
+    font-weight: 600;
+    color: var(--acu-primary);
   }
   ul ul,
   ol ol,
@@ -435,7 +436,6 @@ function onCodeCopyClick(target: HTMLElement) {
   // —— 代码块（带 header + 复制按钮） ——
   .acu-code-block {
     margin: 0 0 var(--acu-space-3);
-    border: 1px solid var(--acu-code-border);
     border-radius: var(--acu-radius);
     overflow: hidden;
     background: var(--acu-code-bg);
@@ -445,14 +445,15 @@ function onCodeCopyClick(target: HTMLElement) {
     align-items: center;
     justify-content: space-between;
     padding: 0 var(--acu-space-3);
-    height: 34px;
+    height: 38px;
     background: var(--acu-code-header-bg);
     border-bottom: 1px solid var(--acu-code-border);
   }
   .acu-code-lang {
     font-family: var(--acu-font-mono);
     font-size: var(--acu-font-size-xs);
-    color: var(--acu-text-muted);
+    color: var(--acu-text-secondary);
+    font-weight: 600;
     text-transform: lowercase;
     letter-spacing: 0.02em;
   }

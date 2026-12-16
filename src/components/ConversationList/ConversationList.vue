@@ -9,14 +9,14 @@
   -->
   <div
     class="acu-conv"
-    :class="{ 'is-compact': compact, 'is-collapsed': collapsible && isCollapsed }"
+    :class="{ 'is-compact': compact, 'is-collapsed': isCollapsed }"
   >
     <!--
       收纳条：整条都能点，展开回去。
       折叠不是"把宽度压成 0"—— 那样就再没有能点回来的地方了（宿主把列宽留成 36–44px）。
     -->
     <button
-      v-if="collapsible && isCollapsed"
+      v-if="isCollapsed"
       type="button"
       class="acu-conv-rail"
       :title="label.expand"
@@ -146,6 +146,9 @@
             @click="emit('select', item.id, item)"
             @dblclick="startRename(item.id, item.title)"
           >
+            <svg class="acu-conv-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z" />
+            </svg>
             <span class="acu-conv-title">{{ item.title || label.untitled }}</span>
             <span v-if="item.generatingText" class="acu-conv-meta is-generating">
               <span class="acu-conv-dot" aria-hidden="true"></span>
@@ -275,7 +278,7 @@ const emit = defineEmits<{
 
 // —— 折叠（受控 / 非受控两用）——
 const innerCollapsed = ref(false)
-const isCollapsed = computed(() => props.collapsed ?? innerCollapsed.value)
+const isCollapsed = computed(() => props.collapsible && (props.collapsed ?? innerCollapsed.value))
 
 function setCollapsed(next: boolean) {
   if (isCollapsed.value === next) return
@@ -369,7 +372,7 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
 .acu-conv {
   display: flex;
   flex-direction: column;
-  gap: var(--acu-space-2);
+  gap: 20px;
   min-height: 0;
   height: 100%;
   font-size: var(--acu-font-size-sm);
@@ -379,7 +382,7 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
 .acu-conv-toolbar {
   display: flex;
   flex-direction: column;
-  gap: var(--acu-space-1-5);
+  gap: 12px;
   flex-shrink: 0;
 }
 
@@ -393,17 +396,17 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
 .acu-conv-new {
   @include acu-btn-base;
   @include acu-focus-ring;
-  justify-content: flex-start;
+  justify-content: center;
   flex: 1;
   min-width: 0;
-  padding: var(--acu-space-2) var(--acu-space-2-5);
-  background: var(--acu-primary-soft);
-  color: var(--acu-primary);
-  font-size: var(--acu-font-size-sm);
+  padding: 12px;
+  background: var(--acu-primary);
+  color: var(--acu-primary-contrast);
+  box-shadow: var(--acu-shadow-sm);
   font-weight: 600;
 
   &:hover:not(:disabled) {
-    background: var(--acu-primary-soft-hover);
+    background: var(--acu-primary-hover);
   }
 }
 
@@ -412,10 +415,9 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
   @include acu-btn-base;
   @include acu-focus-ring;
   flex-shrink: 0;
-  width: 32px;
+  width: 36px;
   padding: 0;
-  border-color: var(--acu-border);
-  background: var(--acu-surface);
+  background: transparent;
   color: var(--acu-text-muted);
 
   &:hover:not(:disabled) {
@@ -465,11 +467,11 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
 .acu-conv-search {
   display: flex;
   align-items: center;
-  gap: var(--acu-space-1-5);
-  padding: 0 var(--acu-space-2);
-  border: 1px solid var(--acu-border);
+  gap: 9px;
+  padding: 3px 12px;
+  border: 1px solid transparent;
   border-radius: var(--acu-radius-sm);
-  background: var(--acu-surface);
+  background: var(--acu-surface-2);
   color: var(--acu-text-muted);
   @include acu-focus-ring(1px);
 
@@ -519,22 +521,22 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
   &.is-active {
     background: var(--acu-primary-soft);
 
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: var(--acu-space-1);
-      bottom: var(--acu-space-1);
-      width: 3px;
-      border-radius: var(--acu-radius-full);
-      background: var(--acu-primary);
-    }
+    .acu-conv-icon { color: var(--acu-primary); }
 
     .acu-conv-title {
       color: var(--acu-primary);
       font-weight: 600;
     }
   }
+}
+
+.acu-conv-item + .acu-conv-item { margin-top: 3px; }
+
+.acu-conv-icon {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  color: var(--acu-text-muted);
 }
 
 .acu-conv-main {
@@ -544,13 +546,14 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--acu-space-0-5);
-  padding: var(--acu-space-2) var(--acu-space-2-5);
+  gap: 5px;
+  padding: 11px 10px 11px 38px;
+  line-height: 1.45;
   background: transparent;
   border-color: transparent;
   color: inherit;
   text-align: left;
-  font-size: var(--acu-font-size-sm);
+  font-size: var(--acu-font-size-base);
 }
 
 // hover 底色要避开选中行：这个按钮的底是画在 li 的选中底（primary-soft）
@@ -572,7 +575,7 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
   gap: var(--acu-space-1);
   width: 100%;
   min-width: 0;
-  font-size: var(--acu-font-size-2xs);
+  font-size: var(--acu-font-size-xs);
   color: var(--acu-text-muted);
 
   &.is-generating {
@@ -588,7 +591,7 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
 .acu-conv-badge {
   flex-shrink: 0;
   padding: 0 var(--acu-space-1);
-  border: 1px solid var(--acu-border-strong);
+  background: var(--acu-card-bg);
   border-radius: var(--acu-radius-xs);
   font-size: var(--acu-font-size-2xs);
   line-height: 1.5;
@@ -691,6 +694,11 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
 .acu-conv.is-compact {
   gap: var(--acu-space-1-5);
   font-size: var(--acu-font-size-xs);
+
+  .acu-conv-icon { display: none; }
+  .acu-conv-toolbar { gap: 6px; }
+  .acu-conv-search { padding: 0 8px; }
+  .acu-conv-item + .acu-conv-item { margin-top: 0; }
 
   .acu-conv-main {
     gap: 0;

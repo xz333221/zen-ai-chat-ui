@@ -22,73 +22,44 @@
 [data-theme='light'] {
   color-scheme: light;
 
-  // —— 基础色板 ——
-  // 中性色统一往品牌蓝紫方向偏一点点（chroma ≈ 0.008）：纯 zinc 灰铺在大面积
-  // 白底上会显得「没调过」，这层几乎看不出的色偏是「被设计过」的手感来源。
-  --acu-bg: #fcfcfd;
-  --acu-surface: #f7f8fa;
-  --acu-surface-2: #eef0f4;
-  --acu-surface-hover: #f1f2f6;
+  // 雾白纸面、青墨文字和松石色交互态
+  --acu-bg: #ffffff;
+  --acu-surface: #f4f7f7;
+  --acu-surface-2: #e7eeed;
+  --acu-surface-hover: #eaf0ef;
+  --acu-text: #182e30;
+  --acu-text-secondary: #495f63;
+  --acu-text-muted: #657779;
+  --acu-border: #e4eae9;
+  --acu-border-strong: #cddad8;
 
-  // —— 文字 ——
-  --acu-text: #18181b;
-  --acu-text-secondary: #54545e;
-  // muted 主要落在 11-12px 的元信息上（时间戳 / token 数 / 工具参数 / 代码语言）。
-  // 原来的 #a1a1aa 对白底只有 2.6:1 —— 小字糊成一层灰雾，且过不了 WCAG AA。
-  // 压到 #74747e ≈ 4.5:1 后，这些「次要信息」才真正读得出来。
-  --acu-text-muted: #74747e;
-
-  // —— 边框 ——
-  --acu-border: #e8e9ef;
-  --acu-border-strong: #d6d8e0;
-
-  // —— 卡片（预设问题 / 可点选条目）——
-  // 原先卡片直接用 --acu-surface(#f7f8fa) 灰底：那是「填色」，铺在近白的
-  // 页面上会读成一块块被禁用的表单域。改成白底 + 一条能看清的细描边 ——
-  // 卡片靠「边界」立住而不是靠「填色」，视觉重量立刻降一档，
-  // 9 张并排也不再糊成一片灰格子。
-  // 描边刻意取 border-strong 而不是 border：后者在 #fcfcfd 的页面上对比度
-  // 只有 ~1.1:1，白底卡片会失去轮廓、看上去像没画边框
   --acu-card-bg: #ffffff;
-  --acu-card-border: #dfe0e9;
-  --acu-card-border-hover: #c3c5d4;
-
-  // —— 主色 ——
-  --acu-primary: #6366f1;
-  --acu-primary-hover: #5457e5;
-  --acu-primary-active: #4f46e5;
+  --acu-card-border: #d8e3e1;
+  --acu-card-border-hover: #afc8c4;
+  --acu-primary: #087d72;
+  --acu-primary-hover: #076c64;
+  --acu-primary-active: #045950;
   --acu-primary-contrast: #ffffff;
-  --acu-primary-soft: rgba(99, 102, 241, 0.09);
-  --acu-primary-soft-hover: rgba(99, 102, 241, 0.14);
+  --acu-primary-soft: rgba(10, 139, 123, 0.09);
+  --acu-primary-soft-hover: rgba(10, 139, 123, 0.15);
 
-  // —— 气泡 ——
-  // assistant 不再是「气泡」：回答直接落在页面底色上，靠留白、排版和字号层级
-  // 分块，而不是给每段回答套一个盒子。撤掉盒子之后整屏的呼吸感完全不同，
-  // 也从「聊天挂件」变回「产品」。
-  // 三个 token 都保留（消费方仍可覆盖回带底色的气泡），只是默认值改成透明。
   --acu-bubble-assistant-bg: transparent;
-  --acu-bubble-assistant-text: #18181b;
+  --acu-bubble-assistant-text: var(--acu-text);
   --acu-bubble-assistant-border: transparent;
-  // user 气泡从满饱和主色改成淡蓝紫底 + 深蓝紫字：主色退回「强调」的角色
-  // （占比 ≤10%），不再每条提问都刷一整块 #6366f1。
-  // 想换回实心主色风格，只需要改这两个值（配 --acu-primary-contrast 做字色）。
-  --acu-bubble-user-bg: #eceefe;
-  --acu-bubble-user-text: #312e81;
-  // 气泡 / 追问卡的最大宽度（同一列，必须一致，否则左右边缘对不齐）
+  --acu-bubble-user-bg: #e4f4ef;
+  --acu-bubble-user-text: #153f39;
   --acu-bubble-max-width: min(680px, 78%);
 
-  // —— 思考块 ——
-  --acu-thinking-bg: #f7f8fa;
-  --acu-thinking-text: #55555f;
-  --acu-thinking-border: #e8e9ef;
-  --acu-thinking-icon: #74747e;
+  --acu-thinking-bg: #f5f8f8;
+  --acu-thinking-text: var(--acu-text-secondary);
+  --acu-thinking-border: var(--acu-border);
+  --acu-thinking-icon: var(--acu-primary);
 
-  // —— 代码 ——
-  --acu-code-bg: #f6f8fa;
-  --acu-code-text: #24292f;
-  --acu-code-border: #e4e4e7;
-  --acu-code-inline-bg: rgba(175, 184, 193, 0.2);
-  --acu-code-header-bg: #eceef1;
+  --acu-code-bg: #f6f8f9;
+  --acu-code-text: #24383c;
+  --acu-code-border: #e2e9ea;
+  --acu-code-inline-bg: #edf3f2;
+  --acu-code-header-bg: #eef3f3;
 
   // —— 状态色 ——
   --acu-error: #ef4444;
@@ -169,7 +140,7 @@
   --acu-turn-gap: var(--acu-space-4);
 
   // —— 字体 ——
-  --acu-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+  --acu-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial,
     sans-serif;
   --acu-font-mono: 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas,
@@ -216,44 +187,34 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --acu-bg: #17171c;
-  --acu-surface: #24242b;
-  --acu-surface-2: #2f2f39;
-  --acu-surface-hover: #2a2a32;
+  --acu-bg: #131b1e;
+  --acu-surface: #192326;
+  --acu-surface-2: #283538;
+  --acu-surface-hover: #212f33;
+  --acu-text: #ebf4f3;
+  --acu-text-secondary: #b9cacb;
+  --acu-text-muted: #94a9ac;
+  --acu-border: #2a393d;
+  --acu-border-strong: #455a5e;
+  --acu-card-bg: #1d292d;
+  --acu-card-border: #36494d;
+  --acu-card-border-hover: #4f6568;
+  --acu-primary: #61d7be;
+  --acu-primary-hover: #81e6d1;
+  --acu-primary-active: #49c7ae;
+  --acu-primary-contrast: #0a2928;
+  --acu-primary-soft: rgba(69, 213, 185, 0.12);
+  --acu-primary-soft-hover: rgba(69, 213, 185, 0.2);
 
-  --acu-text: #f4f4f5;
-  --acu-text-secondary: #a5a5b0;
-  // 与浅色同一笔账：#71717a 对 #17171c 只有 3.6:1，小字同样过不了 AA。
-  // 深色下 muted 要比 secondary 更亮（深底上「更亮 = 更次要」），提到 5.8:1。
-  --acu-text-muted: #93939f;
-
-  --acu-border: #2b2b33;
-  --acu-border-strong: #55555f;
-
-  // 深色下卡片往「比页面亮一档」走（页面 #17171c → 卡片 #1e1e25）：
-  // 和浅色相反，深色里的层级靠提亮表达，凹陷感会读成「不可用」
-  --acu-card-bg: #1e1e25;
-  --acu-card-border: #2f2f39;
-  --acu-card-border-hover: #454554;
-
-  --acu-primary: #818cf8;
-  --acu-primary-hover: #6366f1;
-  --acu-primary-active: #5457e5;
-  --acu-primary-contrast: #18181b;
-  --acu-primary-soft: rgba(129, 140, 248, 0.14);
-  --acu-primary-soft-hover: rgba(129, 140, 248, 0.22);
-
-  --acu-bubble-user-bg: #2b2f52;
-  --acu-bubble-user-text: #e4e7ff;
+  --acu-bubble-user-bg: #1c403d;
+  --acu-bubble-user-text: #e1faf3;
   --acu-bubble-assistant-bg: transparent;
-  --acu-bubble-assistant-text: #f4f4f5;
-  // 深浅两色下 assistant 都不再有气泡边界，这个 token 保留只是为了不破坏契约
+  --acu-bubble-assistant-text: var(--acu-text);
   --acu-bubble-assistant-border: transparent;
-
-  --acu-thinking-bg: #1c1c22;
-  --acu-thinking-text: #a5a5b0;
-  --acu-thinking-border: #2b2b33;
-  --acu-thinking-icon: #93939f;
+  --acu-thinking-bg: #182326;
+  --acu-thinking-text: var(--acu-text-secondary);
+  --acu-thinking-border: var(--acu-border);
+  --acu-thinking-icon: var(--acu-primary);
 
   --acu-code-bg: #0d1117;
   --acu-code-text: #e6edf3;

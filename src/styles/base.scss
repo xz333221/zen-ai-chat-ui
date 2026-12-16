@@ -112,13 +112,12 @@
 
 .acu-thinking {
   margin-bottom: var(--acu-space-3);
-  border: 1px solid var(--acu-thinking-border);
-  border-radius: var(--acu-radius);
+  border-radius: var(--acu-radius-sm);
   background: var(--acu-thinking-bg);
   overflow: hidden;
 
   &.is-streaming {
-    border-color: var(--acu-primary-soft);
+    box-shadow: inset 3px 0 var(--acu-primary);
   }
 }
 
@@ -171,9 +170,7 @@
 }
 
 .acu-thinking-body {
-  padding: 0 var(--acu-space-3) var(--acu-space-3);
-  // 原来是与外框同色的虚线。虚线边框在正文里读起来像「占位 / 未完成」，
-  // 换成一条极淡的实线，分隔感一样有，但不再有草稿味。
+  padding: var(--acu-space-2) var(--acu-space-3) var(--acu-space-2) 34px;
   border-top: 1px solid var(--acu-thinking-border);
   color: var(--acu-thinking-text);
   font-size: var(--acu-font-size-sm);

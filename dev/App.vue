@@ -1,21 +1,31 @@
 <template>
-  <div class="demo-app">
+  <div class="demo-app" :data-theme="resolvedTheme">
     <header class="demo-header">
       <div class="demo-brand">
-        <span class="demo-logo"></span>
-        <span class="demo-title">ai-chat-ui · 组件演示</span>
+        <ZenMark class="demo-logo" />
+        <span class="demo-title">Zen Chat</span>
+        <span class="demo-subtitle">组件演示</span>
       </div>
       <div class="demo-actions">
+        <button v-if="messages.length" class="demo-btn" title="清空对话" aria-label="清空对话" @click="clearMessages">
+          <svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" /></svg>
+        </button>
+        <button class="demo-btn" :title="'主题：' + themeLabel" :aria-label="'主题：' + themeLabel" @click="toggleTheme">
+          <svg v-if="cfg.theme === 'light'" viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z" /></svg>
+          <svg v-else-if="cfg.theme === 'dark'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></svg>
+          <svg v-else viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M12 17v3m-4 0h8" /></svg>
+        </button>
+        <button v-if="showConfig" class="demo-btn" @click="resetConfig">重置配置</button>
         <button
-          class="demo-btn"
+          class="demo-btn demo-settings"
           :class="{ 'demo-btn--on': showConfig }"
+          :aria-expanded="showConfig"
+          :title="'全部配置（' + TOTAL_FIELDS + ' 项）'"
           @click="showConfig = !showConfig"
         >
-          全部配置（{{ TOTAL_FIELDS }} 项）{{ showConfig ? '▴' : '▾' }}
+          <svg viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="14.5" cy="17" r="2.5" /></svg>
+          组件配置
         </button>
-        <button class="demo-btn" @click="toggleTheme">主题：{{ themeLabel }}</button>
-        <button class="demo-btn" @click="clearMessages">清空对话</button>
-        <button class="demo-btn" @click="resetConfig">重置配置</button>
       </div>
     </header>
 
@@ -65,7 +75,7 @@
                   <label v-for="o in f.options" :key="o.value" class="demo-config-multi-item">
                     <input
                       type="checkbox"
-                      :checked="cfg[f.key].includes(o.value)"
+                      :checked="(cfg[f.key] as string[]).includes(o.value)"
                       @change="toggleMulti(f.key, o.value)"
                     />
                     {{ o.label }}
@@ -245,6 +255,7 @@
 </template>
 
 <script setup lang="ts">
+import ZenMark from '../src/components/ZenMark.vue'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import {
   ChatContainer,
@@ -353,7 +364,7 @@ interface FieldOption {
 
 interface ConfigField {
   /** cfg 上的键名 */
-  key: string
+  key: keyof typeof DEFAULTS
   /** 界面显示的中文名 */
   label: string
   /**
@@ -902,9 +913,9 @@ const rawMaxWidth = new URLSearchParams(location.search).get('maxWidth')
 const DEFAULTS = {
   // 容器与文案
   theme: 'light' as ThemeMode | 'auto',
-  welcomeTitle: '你好，我是 AI 助手',
-  welcomeDescription: '这是一个大模型对话 UI 组件库的演示。试试下面的预设问题，或直接输入消息。',
-  assistantName: 'AI 助手',
+  welcomeTitle: '你好，我是 Zen',
+  welcomeDescription: '今天想一起做点什么？',
+  assistantName: 'Zen',
   placeholder: '',
   maxWidth: rawMaxWidth ?? '',
 
@@ -955,7 +966,7 @@ const DEFAULTS = {
   // 侧边条
   railEnable: true,
   railAlign: 'edge' as 'edge' | 'gutter',
-  railWidthBy: 'length' as 'length' | 'role',
+  railWidthBy: 'length' as 'length' | 'even',
   railMinWidth: 8,
   railMaxWidth: 26,
   railBarHeight: 3,
@@ -1016,8 +1027,8 @@ function resetConfig() {
 }
 
 /** multi 类型：勾选 / 取消勾选数组里的某一项 */
-function toggleMulti(key: string, value: string) {
-  const arr = cfg[key as keyof typeof cfg] as string[]
+function toggleMulti(key: keyof typeof DEFAULTS, value: string) {
+  const arr = cfg[key] as string[]
   const i = arr.indexOf(value)
   if (i >= 0) arr.splice(i, 1)
   else arr.push(value)
@@ -1043,12 +1054,12 @@ function demoAppend(msg: ChatMessage, type: 'reasoning' | 'content', delta: stri
 }
 
 /** 挂上一组工具调用（替换）。timeline 段引用同一数组，后续 push / 状态更新会自动反映 */
-function demoSetToolCalls(msg: ChatMessage, calls: ToolCall[]) {
+function demoSetToolCalls(msg: ChatMessage, calls: ToolCall[]): asserts msg is ChatMessage & { toolCalls: ToolCall[] } {
   msg.toolCalls = calls
   if (cfg.timelineMerge) return
   // 段里存的必须是 msg.toolCalls 这个（响应式）数组本身：计划演示会继续 push，
   // 存副本的话后续工具在分段视图里就丢了
-  demoTimeline(msg).push({ kind: 'tools', toolCalls: msg.toolCalls as ToolCall[] })
+  demoTimeline(msg).push({ kind: 'tools', toolCalls: msg.toolCalls })
 }
 
 /** 追加一组新的工具调用（前后可能夹着新的思考段），只把这一组放进新段 */
@@ -1088,17 +1099,17 @@ async function copyDebugJson() {
 }
 
 const presetQuestions: PresetQuestion[] = [
-  { id: 'q1', label: '介绍这个组件库', prompt: '介绍一下 ai-chat-ui 组件库的能力' },
-  { id: 'q2', label: '如何接入流式输出', prompt: '怎么接入流式输出？' },
-  { id: 'q3', label: '展示 Markdown 渲染', prompt: '展示一下 Markdown 渲染效果' },
+  { id: 'q1', icon: 'layers', label: '认识组件库', prompt: '介绍一下组件库的能力' },
+  { id: 'q2', icon: 'code', label: '接入流式输出', prompt: '如何逐字显示回复？' },
+  { id: 'q3', icon: 'file', label: '渲染 Markdown', prompt: '展示代码块、表格和列表' },
+  { id: 'q6', icon: 'tools', label: '排查项目报错', prompt: '帮我排查一下项目报错' },
+  { id: 'q10', icon: 'plan', label: '制定开发计划', prompt: '列出仓库的开发计划' },
+  { id: 'q11', icon: 'edit', label: '查看文件改动', prompt: '改一下这几个文件的样式' },
   { id: 'q4', label: '深色模式怎么用', prompt: '深色模式如何配置？' },
   { id: 'q5', label: '查询北京天气', prompt: '北京今天天气怎么样？' },
-  { id: 'q6', label: '多工具调用折叠', prompt: '帮我排查一下项目报错' },
   { id: 'q7', label: '超长思考滚动', prompt: '帮我分析一下这段超长思考过程' },
   { id: 'q8', label: '多轮对话（侧边条）', prompt: '一次性铺出多轮对话，用来演示左侧那列消息条' },
   { id: 'q9', label: '向用户提问（ask_user）', prompt: '演示提问面板：单选 / 多选 / 自由输入' },
-  { id: 'q10', label: '计划工具（update_plan）', prompt: '帮我把这个仓库的计划列出来' },
-  { id: 'q11', label: '文件改动（随轮次 + 折叠）', prompt: '改一下这几个文件的样式' },
   { id: 'q12', label: '时间线分段（多段思考/工具）', prompt: '演示时间线分段：多段思考与工具交错' }
 ]
 
@@ -1156,13 +1167,47 @@ async function onAnswer(answers: string[]) {
 
 // —— 会话列表演示 ——
 // 真实场景里这份列表来自后端；这里用本地数组演示 select / new / rename / delete 四个事件。
-let convSeq = 3
-const demoConversations = ref<ConversationItem[]>([
-  { id: 'c1', title: '组件库能力总览', meta: '今天 · 12 条', badge: 'CLI', searchText: 'claude' },
-  { id: 'c2', title: '流式输出怎么接', meta: '昨天 · 6 条' },
-  { id: 'c3', title: '深色模式配色', meta: '3 天前 · 4 条' }
-])
-const demoActiveId = ref<string | null>('c1')
+const examples = [
+  {
+    id: 'c1',
+    title: '组件库能力总览',
+    meta: '今天',
+    question: '我想在 Vue 项目里加一个 AI 助手，怎么开始？',
+    answer: [
+      '可以先用 `ChatContainer` 搭出聊天页。它把消息列表、输入框和欢迎页组合在一起，适合直接嵌入已有的工作台。',
+      '### 最小接入示例',
+      '```vue\n<ChatContainer :messages="messages" theme="auto" @send="onSend" />\n```',
+      '在 `onSend` 里把用户消息加入列表，再把模型的回复逐段追加到同一条助手消息中。需要管理多段对话时，可以在侧栏加上 **ConversationList**。'
+    ].join('\n\n')
+  },
+  {
+    id: 'c2',
+    title: '接入流式输出',
+    meta: '昨天',
+    question: '如何让模型的回复逐字出现，同时显示思考过程？',
+    answer: [
+      '先创建一条助手消息，再根据分片的类型更新它。每个分片可以是单个字，也可以是一小段文字。',
+      '```ts\nconst stream = useStreaming()\nconst reply = stream.createAssistant()\nmessages.value.push(reply)\nstream.append(reply, { type: "reasoning", delta: "整理思路…" })\nstream.append(reply, { type: "content", delta: "你好！" })\nstream.finish(reply)\n```',
+      '思考内容会放在可折叠的区域里，正文会在下方持续更新。'
+    ].join('\n\n')
+  },
+  {
+    id: 'c3',
+    title: '深色模式配色',
+    meta: '3 天前',
+    question: '怎么让聊天界面跟随系统的深浅色设置？',
+    answer: [
+      '把 `theme` 设为 `auto` 即可。系统外观变化时，聊天界面会同步切换。',
+      '| 配置 | 显示方式 |\n| --- | --- |\n| `light` | 始终使用浅色 |\n| `dark` | 始终使用深色 |\n| `auto` | 跟随系统 |',
+      '点击右上角的主题按钮，就能对比两套配色下的正文、气泡和输入框。'
+    ].join('\n\n')
+  }
+]
+let convSeq = examples.length
+const demoConversations = ref<ConversationItem[]>(
+  examples.map(({ id, title, meta }) => ({ id, title, meta }))
+)
+const demoActiveId = ref<string | null>(null)
 
 /** 首项按配置展示"生成中"徽标（generatingText 非空时替代 meta） */
 const convItems = computed<ConversationItem[]>(() =>
@@ -1174,17 +1219,14 @@ const convItems = computed<ConversationItem[]>(() =>
 
 /** 切换会话时换一组演示消息，让"切换"看得见 */
 function seedConversation(id: string | null) {
-  const item = demoConversations.value.find((entry) => entry.id === id)
-  const title = item?.title || '会话'
+  const example = examples.find(entry => entry.id === id)
+  clearMessages()
+  if (!example) return
+
+  const createdAt = Date.now()
   messages.value = [
-    { id: uid('u'), role: 'user', content: `（演示）这是「${title}」里的提问`, status: 'done', createdAt: Date.now() },
-    {
-      id: uid('a'),
-      role: 'assistant',
-      content: `这是「${title}」对应的回答。\n\n会话数据由消费方持有，\`ConversationList\` 只负责渲染与抛事件；把它和 \`ChatContainer\` 并排，就是完整的对话应用骨架。`,
-      status: 'done',
-      createdAt: Date.now()
-    }
+    { id: uid('u'), role: 'user', content: example.question, status: 'done', createdAt },
+    { id: uid('a'), role: 'assistant', content: example.answer, status: 'done', createdAt }
   ]
 }
 
@@ -1199,7 +1241,7 @@ function onConvNew() {
   const id = `c${convSeq}`
   demoConversations.value.unshift({ id, title: `新会话 ${convSeq}`, meta: '刚刚 · 0 条' })
   demoActiveId.value = id
-  seedConversation(id)
+  clearMessages()
   mobilePane.value = 'chat'
 }
 
@@ -1226,7 +1268,7 @@ const NARROW_LIST_WIDTH = 260 // .demo-conv 的宽度，和下面 CSS 里的值�
 const mainEl = ref<HTMLElement | null>(null)
 const mainWidth = ref(0)
 /** 分页模式下当前在哪一页 */
-const mobilePane = ref<'list' | 'chat'>('list')
+const mobilePane = ref<'list' | 'chat'>('chat')
 /** 会话列表折叠态（v-model:collapsed；宿主自己把列宽收成 40px） */
 const convCollapsed = ref(false)
 let mainObserver: ResizeObserver | null = null
@@ -1252,13 +1294,12 @@ const showChat = computed(() => !narrowSplit.value || mobilePane.value === 'chat
 const showList = computed(() => cfg.convShow && (!narrowSplit.value || mobilePane.value === 'list'))
 /** 页栏标题：对话页显示当前会话名 */
 const activeTitle = computed(
-  () => demoConversations.value.find((entry) => entry.id === demoActiveId.value)?.title || '对话'
+  () => demoConversations.value.find((entry) => entry.id === demoActiveId.value)?.title || ''
 )
 
-// 进入分页模式先落在列表页（相当于移动端打开应用的第一屏）。
-// 只有跨过阈值那一刻才重置，宽屏来回缩放不会把正在看的对话切走。
-watch(narrowSplit, (now) => {
-  if (now) mobilePane.value = 'list'
+// 切到窄屏后保留正在阅读的对话。
+watch(narrowSplit, () => {
+  mobilePane.value = 'chat'
 })
 
 // —— 工具调用展示配置 ——
@@ -1440,8 +1481,9 @@ const followup = computed<FollowupConfig | PresetQuestion[] | undefined>(() => {
 })
 
 function clearMessages() {
+  if (busy.value) onStop()
+  demoQueue.value = []
   messages.value = []
-  busy.value = false
   cfg.questionShow = false
   questionAnswers.value = []
 }
@@ -1528,7 +1570,7 @@ async function onSend({ text, files }: { text: string; files: SelectedFile[] }) 
     await runMultiToolCallDemo(assistant)
   } else if (text === '帮我分析一下这段超长思考过程') {
     await runLongThinkingDemo(assistant)
-  } else if (text === '帮我把这个仓库的计划列出来') {
+  } else if (text === '列出仓库的开发计划' || text === '帮我把这个仓库的计划列出来') {
     await runPlanToolDemo(assistant)
   } else if (text === '改一下这几个文件的样式') {
     await runFileChangeDemo(assistant)
@@ -1552,7 +1594,8 @@ function onSelect(q: PresetQuestion) {
     // 提问面板演示：直接打开面板（真实场景由后端 ask_user 事件触发）
     cfg.questionShow = true
     return
-  }  onSend({ text: q.prompt, files: [] })
+  }
+  onSend({ text: q.prompt, files: [] })
 }
 
 /**
@@ -2164,7 +2207,7 @@ body,
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Microsoft YaHei', sans-serif;
-  background: #f0f0f3;
+  background: var(--acu-bg);
 }
 </style>
 
@@ -2173,90 +2216,75 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
-  /* 演示页自己不再卡宽度：宽度一卡死，大屏下 ChatContainer 收到的容器就永远
-     不到 920px，「内容列截断居中」这条默认行为在演示里根本看不出来。
-     现在演示页撑满视口，正好复现宿主应用的真实场景（宽屏 + 左侧会话列表）。 */
-  padding: 16px;
-  box-sizing: border-box;
+  height: 100dvh;
+  font-family: var(--acu-font-sans);
+  background: var(--acu-bg);
+  color: var(--acu-text);
 }
 
-/* 很窄的窗口下把演示页自己的留白也收一收，省得内容区没地方站 */
-@media (max-width: 640px) {
-  .demo-app {
-    padding: 10px;
-  }
+.demo-header,
+.demo-brand,
+.demo-actions,
+.demo-btn {
+  display: flex;
+  align-items: center;
 }
 
 .demo-header {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  /* 窄窗口下让品牌与按钮各自换行，而不是把按钮压成「重置/配置」两行 */
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 8px 4px 16px;
+  gap: 12px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--acu-border);
 }
 
-.demo-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.demo-brand { gap: 9px; }
+.demo-logo { width: 32px; height: 32px; color: var(--acu-primary); }
+.demo-title { font-size: 20px; font-weight: 700; letter-spacing: -0.65px; }
+.demo-subtitle {
+  margin-left: 5px;
+  padding-left: 14px;
+  border-left: 1px solid var(--acu-border-strong);
+  color: var(--acu-text-muted);
+  font-size: 13px;
 }
-
-.demo-logo {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #6366f1, #818cf8);
-}
-
-.demo-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: #18181b;
-}
-
-.demo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
+.demo-actions { gap: 6px; }
 .demo-btn {
-  padding: 6px 14px;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 9px;
+  height: 34px;
+  font: inherit;
   font-size: 13px;
   white-space: nowrap;
-  border: 1px solid #d4d4d8;
-  background: #fff;
-  color: #52525b;
+  border: 0;
+  background: transparent;
+  color: var(--acu-text-secondary);
   border-radius: 8px;
   cursor: pointer;
-  font-family: inherit;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s, color 0.15s;
 }
-.demo-btn:hover {
-  border-color: #6366f1;
-  color: #6366f1;
+.demo-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.demo-btn--primary {
-  background: #6366f1;
-  border-color: #6366f1;
-  color: #fff;
-}
-.demo-btn--primary:hover {
-  background: #5457e5;
-  color: #fff;
-}
-/* 「全部配置」展开态：反色，和旁边的操作按钮区分开 */
-.demo-btn--on {
-  background: #18181b;
-  border-color: #18181b;
-  color: #fff;
-}
-.demo-btn--on:hover {
-  background: #000;
-  border-color: #000;
-  color: #fff;
+.demo-settings { background: var(--acu-surface); padding: 0 12px; }
+.demo-btn:hover,
+.demo-btn--on { background: var(--acu-primary-soft); color: var(--acu-primary); }
+.demo-btn--primary { background: var(--acu-primary); color: var(--acu-primary-contrast); }
+.demo-btn--primary:hover { background: var(--acu-primary-hover); }
+
+@media (max-width: 600px) {
+  .demo-header { padding: 9px 12px; flex-wrap: wrap; gap: 4px; }
+  .demo-brand { gap: 6px; }
+  .demo-title { font-size: 17px; }
+  .demo-subtitle { display: none; }
+  .demo-actions { gap: 2px; }
+  .demo-btn { padding: 0 7px; }
 }
 
 /* —— 全量配置面板 —— */
@@ -2266,8 +2294,8 @@ body {
   overflow-y: auto;
   margin-bottom: 12px;
   padding: 4px;
-  background: #fff;
-  border: 1px solid #e7e7ea;
+  background: var(--acu-card-bg);
+  border: 1px solid var(--acu-border);
   border-radius: 14px;
   box-shadow: 0 2px 12px rgba(24, 24, 27, 0.05);
   overscroll-behavior: contain;
@@ -2276,7 +2304,7 @@ body {
   width: 8px;
 }
 .demo-config::-webkit-scrollbar-thumb {
-  background: #d4d4d8;
+  background: var(--acu-border-strong);
   border-radius: 4px;
 }
 
@@ -2289,8 +2317,8 @@ body {
 
 .demo-config-group {
   padding: 10px 12px 6px;
-  background: #fafafa;
-  border: 1px solid #ececef;
+  background: var(--acu-surface);
+  border: 1px solid var(--acu-border);
   border-radius: 10px;
 }
 
@@ -2306,13 +2334,13 @@ body {
   white-space: nowrap;
   font-size: 12.5px;
   font-weight: 600;
-  color: #18181b;
+  color: var(--acu-text);
 }
 .demo-config-group-prop {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 10.5px;
-  color: #a1a1aa;
+  color: var(--acu-text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2322,14 +2350,14 @@ body {
   margin: 2px 0 8px;
   font-size: 11px;
   line-height: 1.5;
-  color: #71717a;
+  color: var(--acu-text-muted);
 }
 
 .demo-config-row {
   padding: 4px 0;
 }
 .demo-config-row + .demo-config-row {
-  border-top: 1px dashed #ededf0;
+  border-top: 1px dashed var(--acu-border);
 }
 .demo-config-top {
   display: flex;
@@ -2341,7 +2369,7 @@ body {
   min-width: 0;
   font-size: 12px;
   line-height: 1.4;
-  color: #3f3f46;
+  color: var(--acu-text-secondary);
 }
 .demo-config-ctrl {
   flex: 0 0 auto;
@@ -2358,19 +2386,19 @@ body {
 }
 .demo-config-field {
   font-size: 10px;
-  color: #b4b4bb;
+  color: var(--acu-text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .demo-config-hint {
   font-size: 10px;
   line-height: 1.4;
-  color: #a1a1aa;
+  color: var(--acu-text-muted);
 }
 
 .demo-config-check {
   width: 15px;
   height: 15px;
-  accent-color: #6366f1;
+  accent-color: var(--acu-primary);
   cursor: pointer;
 }
 .demo-config-select,
@@ -2379,9 +2407,9 @@ body {
   padding: 3px 6px;
   font-size: 11.5px;
   font-family: inherit;
-  color: #18181b;
-  background: #fff;
-  border: 1px solid #d4d4d8;
+  color: var(--acu-text);
+  background: var(--acu-card-bg);
+  border: 1px solid var(--acu-border-strong);
   border-radius: 6px;
   outline: none;
 }
@@ -2395,8 +2423,8 @@ body {
 .demo-config-select:focus,
 .demo-config-text:focus,
 .demo-config-num:focus {
-  border-color: #6366f1;
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.12);
+  border-color: var(--acu-primary);
+  box-shadow: 0 0 0 2px var(--acu-primary-soft);
 }
 .demo-config-multi {
   display: flex;
@@ -2415,7 +2443,7 @@ body {
 .demo-config-multi-item input {
   width: 13px;
   height: 13px;
-  accent-color: #6366f1;
+  accent-color: var(--acu-primary);
   cursor: pointer;
 }
 
@@ -2437,10 +2465,7 @@ body {
   grid-template-areas:
     'list chat'
     'list composer';
-  border: 1px solid var(--acu-border);
-  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(24, 24, 27, 0.08);
   background: var(--acu-bg);
 }
 
@@ -2466,7 +2491,7 @@ body {
 */
 .demo-main .demo-composer {
   grid-area: composer;
-  padding: var(--acu-space-3) var(--acu-space-4) var(--acu-space-4);
+  padding: 12px 16px clamp(16px, 4vh, 40px);
   /* 纯色而不再是 `linear-gradient(to top, var(--acu-bg) 70%, transparent)`：
      演示页里这条渐变同样是 no-op（.demo-main 自带同色 acu-root 底），
      而宿主把输入框拆出去单独摆时它会露出宿主面板底色、多一条异色带 —— 与库同口径删掉 */
@@ -2478,7 +2503,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 4px 10px;
+  padding: 6px 12px;
   min-width: 0;
 }
 .demo-pagebar-back {
@@ -2489,16 +2514,16 @@ body {
   padding: 6px 10px 6px 8px;
   font-size: 13px;
   font-family: inherit;
-  color: #52525b;
-  background: #fff;
-  border: 1px solid #d4d4d8;
+  color: var(--acu-text-secondary);
+  background: var(--acu-card-bg);
+  border: none;
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 .demo-pagebar-back:hover {
-  border-color: #6366f1;
-  color: #6366f1;
+  background: var(--acu-primary-soft);
+  color: var(--acu-primary);
 }
 .demo-pagebar-title {
   min-width: 0;
@@ -2507,7 +2532,7 @@ body {
   white-space: nowrap;
   font-size: 13px;
   font-weight: 600;
-  color: #18181b;
+  color: var(--acu-text);
 }
 
 /* 会话列表预览区：260px 宽，顺便预演窄面板下的紧凑表现 */
@@ -2520,7 +2545,7 @@ body {
      被 overflow: hidden 一裁，列表行的右侧圆角就没了、操作按钮贴着边框。
      顺带让宽屏下的 260px 真的等于 NARROW_LIST_WIDTH（否则实际是 286px）。 */
   box-sizing: border-box;
-  padding: 14px 12px 14px 14px;
+  padding: 20px 14px;
   border-right: 1px solid var(--acu-border);
   background: var(--acu-surface);
   overflow: hidden;
@@ -2557,17 +2582,17 @@ body {
   padding: 8px 14px;
   font-size: 13px;
   font-family: inherit;
-  color: #fff;
-  background: #6366f1;
+  color: var(--acu-card-bg);
+  background: var(--acu-primary);
   border: none;
   border-radius: 999px;
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
+  box-shadow: var(--acu-shadow);
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .demo-debug-fab:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.45);
+  box-shadow: var(--acu-shadow-lg);
 }
 
 /* —— 调试模态框 —— */
@@ -2584,7 +2609,7 @@ body {
 .demo-debug-panel {
   width: min(880px, 92vw);
   max-height: 86vh;
-  background: #fff;
+  background: var(--acu-card-bg);
   border-radius: 12px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
   display: flex;
@@ -2596,16 +2621,16 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  border-bottom: 1px solid #e7e7ea;
+  border-bottom: 1px solid var(--acu-border);
 }
 .demo-debug-panel-title {
   font-size: 15px;
   font-weight: 600;
-  color: #18181b;
+  color: var(--acu-text);
 }
 .demo-debug-panel-sub {
   font-size: 12px;
-  color: #71717a;
+  color: var(--acu-text-muted);
   margin-top: 2px;
 }
 .demo-debug-panel-actions {
@@ -2617,11 +2642,11 @@ body {
   margin: 0;
   padding: 16px 18px;
   overflow: auto;
-  background: #fafafa;
+  background: var(--acu-surface);
   font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
   font-size: 12px;
   line-height: 1.6;
-  color: #27272a;
+  color: var(--acu-text);
   white-space: pre;
 }
 </style>

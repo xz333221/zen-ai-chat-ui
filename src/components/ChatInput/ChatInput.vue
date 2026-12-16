@@ -696,14 +696,6 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-/*
-  卡片化输入框（WorkBuddy 式）：大圆角 + 双层内容 ——
-  上面是文字区，下面是常驻工具条（附件 / git 分支 / 上下文占用 / 模型 / 发送）。
-  圆角取阶梯最大档 xl(20px)、内边距 space-3：比原来的 18px/8px 更松弛，
-  工具条也才有呼吸的空间。底色用 --acu-card-bg 而不是 --acu-bg ——
-  深色下卡片比页面亮一档（#1e1e25 vs #17171c）才「浮」得起来，
-  用页面同色会只剩一圈描边，读作「凹陷」而不是「一张卡」。
-*/
 // ============================================================
 // 生成中的输入框流光（VS Code 风格）
 //
@@ -739,28 +731,19 @@ defineExpose({
   border: 1px solid var(--acu-card-border);
   border-radius: var(--acu-radius-xl);
   padding: var(--acu-space-3);
-  box-shadow: var(--acu-shadow-sm);
-  transition: border-color var(--acu-duration) var(--acu-easing),
-    box-shadow var(--acu-duration) var(--acu-easing),
-    background-color var(--acu-duration) var(--acu-easing);
-
-  // 生成中流光的配色：浅色下压淡，深色下贴近 VS Code 的暗蓝边 + 亮蓝高光
-  --acu-input-ring-base: rgba(0, 122, 204, 0.26);
-  --acu-input-comet: #4aa6d8;
-  --acu-input-comet-glow: rgba(96, 200, 255, 0.75);
-  --acu-input-focus-soft: rgba(0, 122, 204, 0.16);
-
-  [data-theme='dark'] & {
-    --acu-input-ring-base: #223d48;
-    --acu-input-comet: #a8e3ff;
-    --acu-input-comet-glow: rgba(125, 211, 252, 0.8);
-    --acu-input-focus-soft: rgba(79, 193, 255, 0.18);
-  }
+  container-type: inline-size;
+  --composer-shadow: 0 3px 8px rgb(12 47 43 / 4%), 0 10px 32px rgb(12 47 43 / 8%);
+  box-shadow: var(--composer-shadow);
+  transition: border-color var(--acu-duration), box-shadow var(--acu-duration),
+    background-color var(--acu-duration);
+  --acu-input-ring-base: color-mix(in srgb, var(--acu-primary) 35%, var(--acu-border));
+  --acu-input-comet: var(--acu-primary);
+  --acu-input-comet-glow: color-mix(in srgb, var(--acu-primary) 55%, transparent);
+  --acu-input-focus-soft: var(--acu-primary-soft);
 
   &:focus-within {
     border-color: var(--acu-primary);
-    // 叠上卡片本身那层阴影，否则聚焦瞬间「浮起来」的感觉会掉下去、像塌了一下
-    box-shadow: 0 0 0 3px var(--acu-primary-soft), var(--acu-shadow-sm);
+    box-shadow: 0 0 0 3px var(--acu-primary-soft), var(--composer-shadow);
   }
 
   &.is-dragging {
@@ -1173,8 +1156,8 @@ defineExpose({
   align-items: center;
   justify-content: center;
   border: none;
-  background: transparent;
-  color: var(--acu-text-muted);
+  background: var(--acu-surface);
+  color: var(--acu-text-secondary);
   border-radius: var(--acu-radius-full);
   cursor: pointer;
   transition: background-color var(--acu-duration-fast) var(--acu-easing),
@@ -1200,18 +1183,11 @@ defineExpose({
   gap: var(--acu-space-2);
 }
 
-/*
-  工具条：底部常驻操作行（WorkBuddy 同款）。
-  与文字区之间只隔 4px —— 它们同属一张卡，不是两个组件；
-  左组（附件 / git 分支）与右组（占用圆环 / 模型 / 发送）靠中间的弹性空隙分开。
-*/
 .acu-input-toolbar {
   display: flex;
   align-items: center;
   gap: var(--acu-space-2);
-  margin-top: var(--acu-space-1);
-  // 左右各收 2px：工具条里的 34px 圆按钮若与卡片 padding(12px) 严丝合缝，
-  // 圆形会视觉上「顶到角上」，收 2px 让圆与卡边之间剩 10px，呼吸感对
+  margin-top: var(--acu-space-3);
   padding: 0 var(--acu-space-0-5);
 }
 
@@ -1253,6 +1229,8 @@ defineExpose({
   flex-shrink: 0;
 }
 .acu-input-chip.is-model {
+  .acu-input-chip-icon { color: var(--acu-primary); }
+  font-weight: 500;
   flex-shrink: 1;
   max-width: none;
 }
@@ -1282,6 +1260,7 @@ defineExpose({
 
 .acu-input-textarea {
   flex: 1;
+  min-width: 0;
   min-height: 34px;
   max-height: 200px;
   // 现代浏览器：高度随内容自增，无需 JS 量 scrollHeight（见 autoResize）。
@@ -1289,7 +1268,7 @@ defineExpose({
   // 老浏览器忽略这条未知属性，回落到 JS autoResize。
   field-sizing: content;
   overflow-y: auto;
-  padding: var(--acu-space-2) var(--acu-space-1);
+  padding: 6px 8px;
   border: none;
   background: transparent;
   resize: none;
@@ -1333,8 +1312,8 @@ defineExpose({
     transform: scale(0.94);
   }
   &:disabled {
-    background: var(--acu-surface-2);
-    color: var(--acu-text-muted);
+    background: color-mix(in srgb, var(--acu-primary) 46%, var(--acu-surface-2));
+    color: var(--acu-primary-contrast);
     cursor: not-allowed;
   }
 
@@ -1351,5 +1330,12 @@ defineExpose({
       background: var(--acu-error-soft-hover);
     }
   }
+}
+
+@container (max-width: 420px) {
+  .acu-input-toolbar { gap: 4px; margin-top: 6px; }
+  .acu-input-chip { padding: 0 3px; gap: 4px; }
+  .acu-input-chip.is-git { max-width: 30%; }
+  .acu-input-chip.is-model { overflow: hidden; }
 }
 </style>

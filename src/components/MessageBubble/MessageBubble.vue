@@ -12,20 +12,7 @@
     <!-- ===== 左侧头像（仅 assistant） ===== -->
     <div v-if="message.role === 'assistant' && showAvatar" class="acu-avatar acu-avatar--left">
       <img v-if="resolvedAssistantAvatar" :src="resolvedAssistantAvatar" alt="" />
-      <svg
-        v-else
-        viewBox="0 0 24 24"
-        width="18"
-        height="18"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
-        <path d="M19 14l.8 1.9L21.7 17l-1.9.8L19 19.7l-.8-1.9L16.3 17l1.9-.8L19 14z" />
-      </svg>
+      <ZenMark v-else class="acu-avatar-mark" />
     </div>
 
     <!-- ===== 中间内容区 ===== -->
@@ -209,6 +196,7 @@
 </template>
 
 <script setup lang="ts">
+import ZenMark from '../ZenMark.vue'
 import { computed, ref } from 'vue'
 import type {
   AskUserLabels,
@@ -544,21 +532,18 @@ const showRetryAction = computed(() => {
     object-fit: cover;
   }
 
-  // 左侧头像：assistant
-  // 只留一层几乎看不出底色的浅盘 —— 回答侧已经不再是实心气泡，头像再压一块
-  // surface-2 灰饼就会喧宾夺主。user 侧（--right）保留主色淡底：
-  // 「哪条是我说的」由头像 + 气泡底色一起编码，视觉重心天然落在用户自己身上。
   &--left {
-    background: var(--acu-surface);
-    color: var(--acu-text-secondary);
+    color: var(--acu-primary);
+    background: var(--acu-primary-soft);
   }
 
-  // 右侧头像：user
   &--right {
-    background: var(--acu-primary-soft);
-    color: var(--acu-primary);
+    background: var(--acu-surface-2);
+    color: var(--acu-text-secondary);
   }
 }
+
+.acu-avatar-mark { width: 80%; height: 80%; }
 
 .acu-bubble-main {
   min-width: 0;
@@ -566,17 +551,21 @@ const showRetryAction = computed(() => {
   display: flex;
   flex-direction: column;
 
-  // user 消息内容右对齐
+  .is-assistant & {
+    width: var(--acu-bubble-max-width);
+  }
+
   .is-user & {
     align-items: flex-end;
   }
 }
 
 .acu-bubble-name {
-  font-size: var(--acu-font-size-xs);
-  color: var(--acu-text-muted);
-  margin-bottom: var(--acu-space-1);
-  // 不加左内边距：回答正文已经贴到内容列左边缘，这里再缩 2px 就对不齐了
+  font-size: var(--acu-font-size-base);
+  font-weight: 600;
+  color: var(--acu-text);
+  line-height: 1.6;
+  margin: 4px 0;
 }
 
 .acu-bubble {
@@ -593,8 +582,7 @@ const showRetryAction = computed(() => {
     color: var(--acu-bubble-assistant-text);
     // 回答侧没有底色也没有描边，左右内边距一并去掉 —— 正文直接贴内容列左边缘，
     // 与头像列、下方操作栏共用同一条起始线。竖向留 6px 是为了让首行文字的
-    // 视觉中心大致落在 32px 头像的中线上。
-    padding: var(--acu-space-1-5) 0;
+    padding: var(--acu-space-1) 0;
     // 内描边而不是 border：加 border 会把气泡撑大 2px、整列跟着抖一下，
     // inset 阴影贴着 border-radius 画在里面，零布局影响。
     // 默认值是 transparent；消费方覆盖 --acu-bubble-assistant-bg 时再配上描边即可。
@@ -602,6 +590,7 @@ const showRetryAction = computed(() => {
   }
 
   &.is-user {
+    border-start-end-radius: var(--acu-radius-xs);
     background: var(--acu-bubble-user-bg);
     color: var(--acu-bubble-user-text);
   }

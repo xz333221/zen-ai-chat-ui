@@ -243,24 +243,17 @@ const headerLabel = computed(() => {
   width: 100%;
   padding: var(--acu-space-1-5) var(--acu-space-2-5);
   margin-bottom: var(--acu-space-1);
-  // 原来是虚线边框（用「虚线 = 还没展开」当语义载体）。虚线在正文里读起来像
-  // 未完成的占位，改成实线；展开与否交给左侧 chevron 和底色表达
-  border: 1px solid var(--acu-border);
+  border: 0;
   border-radius: var(--acu-radius-sm);
-  background: transparent;
+  background: var(--acu-surface);
   cursor: pointer;
   font-family: inherit;
   font-size: var(--acu-font-size-sm);
   color: var(--acu-text-secondary);
   text-align: left;
-  transition: background var(--acu-duration-fast) var(--acu-easing),
-    border-color var(--acu-duration-fast) var(--acu-easing);
+  transition: background var(--acu-duration-fast) var(--acu-easing);
 
-  &:hover {
-    background: var(--acu-surface-2);
-    border-color: var(--acu-border-strong);
-  }
-
+  &:hover,
   &.is-expanded {
     background: var(--acu-surface-2);
   }

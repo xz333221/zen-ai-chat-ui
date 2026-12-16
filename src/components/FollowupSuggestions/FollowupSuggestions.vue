@@ -1,9 +1,5 @@
 <template>
-  <!--
-    追问建议列表（豆包风格）。
-    位于 assistant 气泡下方、独立区域，与气泡左对齐。
-    竖排胶囊卡片：浅灰描边、悬停主色、文字 + 右箭头。
-  -->
+  <!-- 追问建议与上方回复正文对齐，长列表按可用宽度换行。 -->
   <div v-if="visible" class="acu-followup" :class="{ 'is-loading': loading }">
     <div v-if="title || loading" class="acu-followup-title">
       <span v-if="!loading">{{ title }}</span>
@@ -75,7 +71,8 @@ const visible = computed(() => props.loading || (props.items && props.items.leng
 .acu-followup {
   // 与 assistant 气泡对齐：左侧 = 头像宽度(32) + 气泡 gap(12) = 44px
   padding-left: calc(var(--acu-avatar-size) + var(--acu-space-3));
-  margin-top: var(--acu-space-3);
+  .acu-bubble-row:not(:has(.acu-avatar)) + & { padding-left: 0; }
+  margin-top: 0;
   margin-bottom: var(--acu-space-2);
   // 自适应宽度：跟随内容长度，但不超过气泡最大宽度（与气泡同一个令牌，左右边缘对齐）
   width: fit-content;
@@ -114,12 +111,7 @@ const visible = computed(() => props.loading || (props.items && props.items.leng
 
 .acu-followup-list {
   display: flex;
-  flex-direction: column;
-  // 容器宽度跟随内容（按钮自身也自适应）
-  width: fit-content;
-  max-width: 100%;
-  // 在 flex 列向下，子项不强制 stretch 满宽
-  align-items: flex-start;
+  flex-wrap: wrap;
   gap: var(--acu-space-2);
 }
 
@@ -127,13 +119,13 @@ const visible = computed(() => props.loading || (props.items && props.items.leng
   display: inline-flex;
   align-items: center;
   gap: var(--acu-space-3);
-  padding: var(--acu-space-2-5) var(--acu-space-3-5);
+  padding: 8px 12px;
   font-family: inherit;
   font-size: var(--acu-font-size-sm);
   color: var(--acu-text-secondary);
-  background: var(--acu-bg);
-  border: 1px solid var(--acu-border);
-  border-radius: var(--acu-radius);
+  background: var(--acu-surface);
+  border: 0;
+  border-radius: var(--acu-radius-sm);
   cursor: pointer;
   text-align: left;
   // 跟随内容自适宽度，但不超过 list 容器
@@ -141,14 +133,12 @@ const visible = computed(() => props.loading || (props.items && props.items.leng
   max-width: 100%;
   transition: color var(--acu-duration) var(--acu-easing),
     background-color var(--acu-duration) var(--acu-easing),
-    border-color var(--acu-duration) var(--acu-easing),
     transform var(--acu-duration) var(--acu-easing);
   @include acu-focus-ring;
 
   &:hover {
     color: var(--acu-primary);
     background: var(--acu-primary-soft);
-    border-color: var(--acu-primary);
 
     .acu-followup-item-arrow {
       color: var(--acu-primary);

@@ -219,7 +219,6 @@ function formatArgs(args: string): string {
 }
 
 .acu-toolcall {
-  border: 1px solid var(--acu-border);
   border-radius: var(--acu-radius-sm);
   overflow: hidden;
   margin: var(--acu-space-1) 0;
@@ -231,7 +230,7 @@ function formatArgs(args: string): string {
   align-items: center;
   gap: var(--acu-space-2);
   width: 100%;
-  padding: var(--acu-space-1-5) var(--acu-space-2-5);
+  padding: var(--acu-space-2) var(--acu-space-2-5);
   border: none;
   background: transparent;
   cursor: pointer;

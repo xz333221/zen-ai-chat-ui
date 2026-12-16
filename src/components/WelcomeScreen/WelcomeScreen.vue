@@ -1,41 +1,46 @@
 <template>
-  <!--
-    开场白 + 预设问题。
-    无消息时居中展示，点击预设问题触发发送。
-  -->
   <div class="acu-welcome">
-    <div class="acu-welcome-inner" :style="{ maxWidth: innerMaxWidth }">
-      <div class="acu-welcome-logo">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
-          <path d="M19 14l.8 1.9L21.7 17l-1.9.8L19 19.7l-.8-1.9L16.3 17l1.9-.8L19 14z" />
-          <path d="M5 15l.6 1.5L7.1 17l-1.5.6L5 19.1l-.6-1.5L2.9 17l1.5-.6L5 15z" />
-        </svg>
+    <div class="acu-welcome-inner">
+      <div class="acu-welcome-hero">
+        <div class="acu-welcome-logo"><ZenMark /></div>
+        <h2 class="acu-welcome-title">{{ title }}</h2>
+        <p v-if="description" class="acu-welcome-desc">{{ description }}</p>
       </div>
 
-      <h2 class="acu-welcome-title">{{ title }}</h2>
-      <p v-if="description" class="acu-welcome-desc">{{ description }}</p>
-
-      <div v-if="questions.length" class="acu-welcome-grid">
+      <div v-if="questions.length" class="acu-welcome-presets" :style="{ maxWidth: innerMaxWidth }">
+        <div class="acu-welcome-grid">
+          <button
+            v-for="q in visibleQuestions"
+            :key="q.id"
+            type="button"
+            class="acu-preset-q"
+            :title="q.prompt"
+            @click="$emit('select', q)"
+          >
+            <span class="acu-preset-q-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path :d="icons[q.icon || ''] || icons.chat" />
+              </svg>
+            </span>
+            <span class="acu-preset-q-body">
+              <span class="acu-preset-q-label">{{ q.label }}</span>
+              <span v-if="q.prompt && q.prompt !== q.label" class="acu-preset-q-prompt">{{ q.prompt }}</span>
+            </span>
+            <svg class="acu-preset-q-arrow" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 18 18 6M6 6h12v12" />
+            </svg>
+          </button>
+        </div>
         <button
-          v-for="(q, i) in questions"
-          :key="q.id"
+          v-if="questions.length > initialCount"
           type="button"
-          class="acu-preset-q"
-          @click="$emit('select', q)"
+          class="acu-welcome-more"
+          :aria-expanded="expanded"
+          @click="expanded = !expanded"
         >
-          <!--
-            序号：把「一堆并排的按钮」变成「一页目录」。
-            aria-hidden —— 它是纯排版标记，念给读屏反而是噪音。
-            补零到两位（01…09）是为了让数字等宽，序号列不会左右抖。
-          -->
-          <span class="acu-preset-q-index" aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</span>
-          <span class="acu-preset-q-body">
-            <span class="acu-preset-q-label">{{ q.label }}</span>
-            <span v-if="q.prompt" class="acu-preset-q-prompt">{{ q.prompt }}</span>
-          </span>
-          <svg class="acu-preset-q-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" />
+          {{ expanded ? '收起' : '更多建议' }}
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
       </div>
@@ -44,8 +49,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import ZenMark from '../ZenMark.vue'
 import type { PresetQuestion } from '@/types'
+
+const icons: Record<string, string> = {
+  chat: 'M20 12a8.5 8.5 0 0 1-12 7.7L3 21l1.4-5A8.5 8.5 0 1 1 20 12ZM8 10h7m-7 4h4',
+  layers: 'm12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+  code: 'm7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+  file: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8m-8 4h5',
+  tools: 'M14 5a5 5 0 0 0-1 5.5L3.8 17.7a2 2 0 0 0 2.8 2.8l7.3-9a5 5 0 0 0 6.6-6.3L17 8.7 14.3 6l3.4-3.4A5 5 0 0 0 14 5Z',
+  plan: 'M10 6h11m-11 6h11m-11 6h11M3 6l1.5 1.5L7 4.5M3 12l1.5 1.5L7 10.5M3 18l1.5 1.5L7 16.5',
+  edit: 'M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M18 3l3 3-10 10-4 1 1-4zM15 6l3 3'
+}
 
 const props = withDefaults(
   defineProps<{
@@ -75,6 +91,12 @@ const innerMaxWidth = computed(() =>
   typeof props.maxWidth === 'number' ? `${props.maxWidth}px` : props.maxWidth
 )
 
+const initialCount = 6
+const expanded = ref(false)
+const visibleQuestions = computed(() =>
+  expanded.value ? props.questions : props.questions.slice(0, initialCount)
+)
+
 defineEmits<{
   (e: 'select', question: PresetQuestion): void
 }>()
@@ -82,201 +104,220 @@ defineEmits<{
 
 <style lang="scss" scoped>
 .acu-welcome {
+  container-type: inline-size;
   flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  // 左右 16px 的 gutter 打在这一层（而不是 .acu-welcome-inner 上）：
-  // inner 带 padding 会让「内容列」实际只有 max-width - 32 宽，而底部输入框
-  // 的 gutter 是在 .acu-chat-footer 上的 —— 两边各算各的，卡片列和输入框
-  // 左边缘就差了整整 16px。把 gutter 统一挪到外层，内容列即是 max-width 本身，
-  // 与输入框的框线严丝合缝。
-  // 窄容器下 100% - 32px 仍然生效，边距不会丢。
-  padding: var(--acu-space-8) var(--acu-space-4);
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  @include acu-scrollbar;
 }
 
 .acu-welcome-inner {
-  width: 100%;
-  // max-width 由 maxWidth prop 通过 inline style 提供（默认 var(--acu-max-width)），
-  // 写死在这里会盖不住 inline 之前的默认值——统一交给 prop 一处管理
-  box-sizing: border-box;
+  flex: none;
+  margin-block: auto;
+  padding-block: 8px 16px;
   text-align: center;
+}
+
+.acu-welcome-hero {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
-  // 空态入场：轻微上浮淡入，比「整块突然出现」柔和。
-  // 不使用 animation-fill-mode: both 之外的花样——base.scss 的
-  // prefers-reduced-motion 规则会把时长压到 0.01ms，本动画自动失效。
-  animation: acu-welcome-in 0.36s var(--acu-easing) both;
-}
+  justify-content: center;
+  padding: 32px 16px;
+  min-height: clamp(210px, min(27cqi, 32vh), 360px);
+  background: var(--acu-bg);
 
-@keyframes acu-welcome-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--acu-welcome-art, url('./landscape.webp')) center / cover no-repeat;
+    mix-blend-mode: multiply;
+    mask-image: linear-gradient(transparent, black 12%, black 80%, transparent);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  [data-theme='dark'] &::before {
+    filter: invert(1) hue-rotate(180deg) saturate(1.3);
+    mix-blend-mode: screen;
+    opacity: 0.66;
   }
 }
 
 .acu-welcome-logo {
-  // 试过「去掉底板、只留品牌色字形」：字形会孤零零飘在标题上方，整块失去锚点，
-  // 比带底板更弱 —— 一个 26px 的细线图标撑不起 920px 的开场白区。
-  // 所以保留底板，但收得更紧：48px 板配 26px 字形（字形占板 54%），
-  // 比 52/24（46%）更「实」，也不再是那种松垮的大圆角牌。
-  width: 48px;
-  height: 48px;
-  border-radius: var(--acu-radius-md);
-  // 单色淡底 + 品牌色字形 + 一圈同色系 inset 细边。
-  // （早先用的是 primary-soft → surface 的 135° 渐变，两端明度几乎一样，
-  //   只是让色块「脏」了一点；换成单色更干净，也更符合空态该有的安静。）
-  // 细边是必要的：只靠淡底，色块在近白页面上会「糊」开成一坨，
-  // 有了边界它才是一枚徽标
-  background: var(--acu-primary-soft);
+  width: 62px;
+  height: 62px;
   color: var(--acu-primary);
-  box-shadow: inset 0 0 0 1px var(--acu-primary-soft-hover);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: var(--acu-space-5);
+  margin-bottom: 14px;
+
+  svg { width: 100%; height: 100%; }
 }
 
 .acu-welcome-title {
-  font-size: var(--acu-font-size-3xl);
-  // 600 而不是 650：数字字重只在可变字体上生效，系统字体下 650 会被就近
-  // 取整成 600 或 700 —— 写 600 才能保证各平台落到同一档
-  font-weight: 600;
-  // 标题用自己那一档行高，不再继承正文的 1.65
-  line-height: var(--acu-line-height-heading);
+  margin: 0;
   color: var(--acu-text);
-  // 6px：标题与描述是一个语义组，组内要贴紧。原来 8px 配 1.65 的行高，
-  // 视觉上多出近 14px 空气，标题看着像「飘在半空」
-  margin: 0 0 var(--acu-space-1-5);
-  letter-spacing: -0.02em;
+  font-size: clamp(var(--acu-font-size-3xl), 3.2cqi, 36px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
 }
 
 .acu-welcome-desc {
-  font-size: var(--acu-font-size-base);
-  line-height: var(--acu-line-height);
+  margin: 10px 0 0;
+  font-size: var(--acu-font-size-md);
   color: var(--acu-text-secondary);
-  // 32px：组间间距 ≈ 组内间隔(6px) 的 5 倍，分组关系一眼可辨 ——
-  // 「标题+描述」是一块，「预设卡片区」是另一块
-  margin: 0 0 var(--acu-space-8);
-  max-width: 420px;
-  // 两行描述在固定宽度下很容易断成「第一行塞满、第二行只剩三五个字」的尾行孤字
-  // （演示文案实测断在「…或直 / 接输入消息。」）。balance 让两行长度接近，
-  // 不支持该属性的引擎会原样忽略，退化成普通换行，不会更糟
+  max-width: 34em;
   text-wrap: balance;
 }
 
+.acu-welcome-presets {
+  width: calc(100% - 32px);
+  margin: clamp(16px, 2.5cqi, 32px) auto 0;
+}
+
 .acu-welcome-grid {
-  width: 100%;
   display: grid;
-  // auto-fit + minmax：列数由「容器能放下几个 280px」自己算，不写断点。
-  // 920px 内容列下正好 3 列 —— 9 条预设刚好排成 3×3 的方阵。
-  // 原来固定 2 列，9 条会剩一个孤格，于是靠 `:last-child:nth-child(odd)`
-  // 让最后一张横跨两列去补洞；那条补丁在 3 列下反而会把第 9 张拉成全宽、
-  // 破坏方阵（9 既是奇数也是 3 的倍数），所以随固定列数一起删掉了。
-  // 换成 auto-fit 后，列数跟着容器走、孤格由网格自己处理，两个问题一起消失。
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--acu-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 256px), 1fr));
+  gap: 12px;
 }
 
 .acu-preset-q {
+  --accent: var(--acu-primary);
   display: flex;
-  align-items: flex-start;
-  gap: var(--acu-space-2);
-  // 演进到第 ④ 版（2026-11-01 用户：「加个边框或者阴影，不需要太深」）：
-  //   ① 灰底填色 → 读成被禁用的表单域；
-  //   ② 白底 + 1px 描边 + 16px 内边距 → 边界立住了，但卡片感太重、九张并排像表单；
-  //   ③ 平铺行（无底无边，hover 才铺中性底）→ 干净，但在近白页面上整块区域没有体积，
-  //      用户反馈「看不出这里是可以点的目录」；
-  //   ④ 现在：白底 + **只用一层极轻的投影**立边界，不画描边 ——
-  //      宿主的偏好是「不喜欢圆角 + 单 border」，所以体积交给阴影而不是框线。
-  //      内边距比 ② 收一半（10px），比 ③ 略放（卡片里文字不能贴边），
-  //      九张并排仍有目录的密度，不会退回到「一排表单」。
-  padding: 10px 12px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 17px 16px;
   text-align: left;
-  background: var(--acu-card-bg);
   border: 0;
-  border-radius: var(--acu-radius-sm);
-  box-shadow: var(--acu-shadow-sm);
+  border-radius: var(--acu-radius-md);
+  box-shadow: 0 1px 3px rgb(17 56 51 / 7%), 0 4px 18px rgb(17 56 51 / 5%);
+  background: color-mix(in srgb, var(--acu-surface) 35%, var(--acu-card-bg));
   cursor: pointer;
-  font-family: inherit;
-  transition: background-color var(--acu-duration) var(--acu-easing),
-    box-shadow var(--acu-duration) var(--acu-easing);
+  font: inherit;
+  transition: background-color var(--acu-duration), box-shadow var(--acu-duration);
   @include acu-focus-ring;
 
+  &:nth-child(6n+2) { --accent: #547ed2; }
+  &:nth-child(6n+3) { --accent: #c48332; }
+  &:nth-child(6n+4) { --accent: #8b69cb; }
+  &:nth-child(6n+5) { --accent: #318da6; }
+  &:nth-child(6n+6) { --accent: #ce6d52; }
+
   &:hover {
-    // hover 只把投影加深一档：换底色会让一整块色块在密集网格里很吵
-    box-shadow: var(--acu-shadow);
+    background: color-mix(in srgb, var(--accent) 4%, var(--acu-card-bg));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 38%, var(--acu-border)), var(--acu-shadow);
 
     .acu-preset-q-arrow {
-      color: var(--acu-primary);
+      color: var(--accent);
       transform: translate(2px, -2px);
-    }
-
-    .acu-preset-q-index {
-      color: var(--acu-text-secondary);
     }
   }
 }
 
-// 序号列：让每张卡片的第一行从同一条竖线开始，扫视时不必逐行读文字。
-// line-height 与 padding-top 是为了让 11px 的数字和 15px 的标题首行
-// 在视觉中线上对齐（两者字号不同，靠 flex-start 对齐会偏上）
-.acu-preset-q-index {
-  flex-shrink: 0;
-  font-size: var(--acu-font-size-2xs);
-  line-height: var(--acu-line-height-tight);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
-  color: var(--acu-text-muted);
-  padding-top: 3px;
-  transition: color var(--acu-duration) var(--acu-easing);
-  user-select: none;
+.acu-preset-q-icon {
+  @include acu-flex-center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 11%, transparent);
+
+  svg { width: 20px; height: 20px; }
+  [data-theme='dark'] & { color: color-mix(in srgb, var(--accent) 68%, white); }
 }
 
 .acu-preset-q-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   min-width: 0;
   flex: 1;
+  line-height: var(--acu-line-height-tight);
+  overflow-wrap: anywhere;
 }
 
 .acu-preset-q-label {
-  font-size: var(--acu-font-size-md);
-  // 600（不是 550）：550 在非可变字体上会被就近取整，各平台落点不一致
-  font-weight: 600;
-  line-height: var(--acu-line-height-tight);
   color: var(--acu-text);
+  font-size: var(--acu-font-size-md);
+  font-weight: 600;
   @include acu-ellipsis(2);
 }
 
 .acu-preset-q-prompt {
-  font-size: var(--acu-font-size-xs);
-  line-height: var(--acu-line-height-tight);
+  margin-top: 4px;
   color: var(--acu-text-muted);
+  font-size: var(--acu-font-size-sm);
   @include acu-ellipsis(2);
-  // 恒定占满两行高度（36px），哪怕正文只有一行。
-  // 网格里最忌讳行高参差：9 张卡按内容自然撑高，会出现「前两行 78px、
-  // 第三行 96px」这种每一行都不一样的效果。把这段空气固定在文本块内部，
-  // 卡片高度就对所有条目一致，而不是靠给卡片写死 min-height ——
-  // 后者在文案更长时会失效，前者的下限跟着字号令牌走，改字号也自动跟随
-  min-height: calc(var(--acu-font-size-xs) * var(--acu-line-height-tight) * 2);
 }
 
 .acu-preset-q-arrow {
-  flex-shrink: 0;
+  flex: none;
   color: var(--acu-text-muted);
-  transition: transform var(--acu-duration) var(--acu-easing),
-    color var(--acu-duration) var(--acu-easing);
-  // 3px：把 16px 的箭头压到标题首行（15px × 1.5 = 22.5px 的行盒）的中线上。
-  // 原来写 2px，箭头会略高于标题，九个箭头排成一列时这个 1px 一眼可见
-  margin-top: 3px;
+  transition: transform var(--acu-duration), color var(--acu-duration);
+}
+
+.acu-welcome-more {
+  @include acu-btn-base;
+  @include acu-focus-ring;
+  margin-top: 16px;
+  padding: 8px 12px;
+  background: transparent;
+  font-size: var(--acu-font-size-sm);
+  color: var(--acu-text-secondary);
+  &:hover { background: var(--acu-surface-hover); }
+  &[aria-expanded='true'] svg { transform: rotate(180deg); }
+}
+
+@media (max-height: 760px) {
+  .acu-welcome-hero { padding-block: 16px; min-height: 200px; }
+  .acu-preset-q { padding-block: 13px; }
+  .acu-welcome-more { margin-top: 10px; }
+}
+
+@container (max-width: 640px) {
+  .acu-welcome-hero {
+    min-height: 184px;
+    padding-block: 20px;
+
+    &::before {
+      background-size: 100% auto;
+      background-position: bottom;
+      opacity: 0.5;
+    }
+  }
+  .acu-welcome-inner { padding-block: 0 8px; }
+  .acu-welcome-title { font-size: min(24px, var(--acu-font-size-3xl)); }
+  .acu-welcome-logo { width: 46px; height: 46px; margin-bottom: 8px; }
+  .acu-welcome-desc { font-size: var(--acu-font-size-sm); }
+  .acu-welcome-grid { gap: 10px; }
+  .acu-preset-q { padding: 12px; gap: 10px; }
+  .acu-preset-q-prompt { @include acu-ellipsis(1); }
+}
+
+@container (min-width: 340px) and (max-width: 555px) {
+  .acu-welcome-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acu-preset-q {
+    align-items: flex-start;
+    position: relative;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+  }
+  .acu-preset-q-arrow { position: absolute; top: 18px; right: 14px; }
+  .acu-preset-q-body { max-width: 100%; }
+  .acu-preset-q-label { font-size: var(--acu-font-size-base); }
+  .acu-preset-q-icon { width: 30px; height: 30px; }
+  .acu-preset-q-prompt { font-size: var(--acu-font-size-xs); }
+
+  @media (max-height: 800px) {
+    .acu-welcome-hero { min-height: 154px; padding-block: 12px; }
+    .acu-preset-q { padding: 10px; gap: 6px; }
+    .acu-preset-q-arrow { top: 16px; right: 10px; }
+  }
 }
 </style>
