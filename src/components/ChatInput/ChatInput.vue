@@ -11,6 +11,7 @@
   <div
     class="acu-input-wrap"
     :class="{ 'is-dragging': isDragging, 'is-disabled': disabled, 'is-generating': generating }"
+    :data-acu-color-theme="colorTheme || undefined"
     @dragenter="onDragEnter"
     @dragover.prevent
     @dragleave="onDragLeave"
@@ -308,7 +309,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted } from 'vue'
-import type { SelectedFile, UploadConfig, ContextUsage, QueuedMessage, QueueLabels } from '@/types'
+import type { SelectedFile, UploadConfig, ContextUsage, QueuedMessage, QueueLabels, ColorTheme } from '@/types'
 import { uid, isImageType } from '@/utils/format'
 import ImagePreview from '@/components/ImagePreview/ImagePreview.vue'
 
@@ -316,6 +317,15 @@ const props = withDefaults(
   defineProps<{
     placeholder?: string
     disabled?: boolean
+    /**
+     * 内置配色主题（六选一：sky / jade / lavender / amber / rose / mono）。
+     *
+     * 单独使用输入框（拆出 ChatContainer 的 VSCode 式摆法）时传它，
+     * 输入框会带上对应主题的浅色 / 深色令牌；放在 ChatContainer 内部时
+     * 已从容器根节点继承，无需重复传。
+     * 不传时使用组件库默认主题（或继承外层 data-acu-color-theme）。
+     */
+    colorTheme?: ColorTheme
     /**
      * 是否正在生成。
      * 为 true 时右侧按钮由「发送」变为「停止」，点击抛出 stop 事件。
@@ -387,6 +397,7 @@ const props = withDefaults(
   {
     placeholder: '输入消息，Enter 发送，Shift+Enter 换行',
     disabled: false,
+    colorTheme: undefined,
     generating: false,
     allowQueue: false,
     queued: () => [],

@@ -17,6 +17,7 @@
         v-if="open"
         class="acu-root acu-drawer-scrim"
         :data-theme="theme"
+        :data-acu-color-theme="colorTheme || undefined"
         @click.stop="onScrimClick"
         @mousedown.stop
         @mouseup.stop
@@ -64,7 +65,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import type { FileChange, FileChangeLabels, ThemeMode } from '@/types'
+import type { ColorTheme, FileChange, FileChangeLabels, ThemeMode } from '@/types'
 import { splitFilePath } from '@/utils/diff'
 import FileChangeDiff from '@/components/FileChangeDiff/FileChangeDiff.vue'
 
@@ -78,8 +79,10 @@ const props = withDefaults(
     labels?: FileChangeLabels
     /** 深浅色（Teleport 之后脱离 .acu-root，得由调用方从原位置读出来传进来） */
     theme?: ThemeMode
+    /** 内置配色主题（同 theme：Teleport 后脱离原作用域，由调用方从原位置读出来传进来） */
+    colorTheme?: ColorTheme
   }>(),
-  { change: null, labels: undefined, theme: 'light' }
+  { change: null, labels: undefined, theme: 'light', colorTheme: undefined }
 )
 
 const emit = defineEmits<{ (e: 'update:open', value: boolean): void }>()

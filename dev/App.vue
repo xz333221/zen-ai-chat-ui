@@ -172,6 +172,7 @@
         :user-avatar="demoUserAvatar"
         :show-avatar="cfg.showAvatar"
         :theme="cfg.theme"
+        :color-theme="demoColorTheme"
         :question="demoQuestion"
         :question-submitting="questionSubmitting"
         :question-answers="questionAnswers"
@@ -204,6 +205,7 @@
         <ChatInput
           ref="inputRef"
           :placeholder="inputPlaceholder"
+          :color-theme="demoColorTheme"
           :disabled="cfg.forceDisabled"
           :generating="busy || cfg.forceGenerating"
           :allow-queue="cfg.queueAllow"
@@ -274,6 +276,7 @@ import {
   type PresetQuestion,
   type AskUserQuestion,
   type ThemeMode,
+  type ColorTheme,
   type SelectedFile,
   type FollowupConfig,
   type ToolCallsConfig,
@@ -467,6 +470,21 @@ const SCHEMA: ConfigGroup[] = [
           { value: 'auto', label: '跟随系统' }
         ],
         hint: "默认 'light'"
+      },
+      {
+        key: 'colorTheme',
+        label: '配色主题',
+        type: 'enum',
+        options: [
+          { value: '', label: '默认（青绿）' },
+          { value: 'sky', label: '晴空蓝' },
+          { value: 'jade', label: '翡翠绿' },
+          { value: 'lavender', label: '薰衣草紫' },
+          { value: 'amber', label: '琥珀橙' },
+          { value: 'rose', label: '樱花粉' },
+          { value: 'mono', label: '极简黑白' }
+        ],
+        hint: '每套自带浅色/深色令牌与开场白日景/夜景插画'
       },
       { key: 'welcomeTitle', label: '开场白标题', field: 'welcomeTitle', type: 'text', hint: '无消息时展示' },
       {
@@ -913,6 +931,7 @@ const rawMaxWidth = new URLSearchParams(location.search).get('maxWidth')
 const DEFAULTS = {
   // 容器与文案
   theme: 'light' as ThemeMode | 'auto',
+  colorTheme: '',
   welcomeTitle: '你好，我是 Zen',
   welcomeDescription: '今天想一起做点什么？',
   assistantName: 'Zen',
@@ -1084,6 +1103,11 @@ const themeLabel = computed(
  * 保证「跟随系统」时不会出现消息区深色、输入框浅色。
  */
 const resolvedTheme = useResolvedTheme(() => cfg.theme)
+
+/** 配色主题：空串 = 组件库默认青绿主题；其余走 props.colorTheme */
+const demoColorTheme = computed<ColorTheme | undefined>(() =>
+  (cfg.colorTheme || undefined) as ColorTheme | undefined
+)
 
 function toggleTheme() {
   const order: (ThemeMode | 'auto')[] = ['light', 'dark', 'auto']

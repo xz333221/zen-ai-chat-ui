@@ -8,6 +8,7 @@
   <div
     class="acu-root acu-chat"
     :data-theme="resolvedTheme"
+    :data-acu-color-theme="colorTheme || undefined"
     :style="{ '--acu-max-width': cssMaxWidth }"
   >
     <div class="acu-chat-body">
@@ -96,6 +97,7 @@ import type {
   ChatMessage,
   PresetQuestion,
   ThemeMode,
+  ColorTheme,
   UploadConfig,
   SelectedFile,
   FollowupInput,
@@ -143,6 +145,14 @@ const props = withDefaults(
     showAvatar?: boolean
     /** 主题：light / dark / auto */
     theme?: ThemeMode | 'auto'
+    /**
+     * 内置配色主题：`'sky'`（晴空蓝）/ `'jade'`（翡翠绿）/ `'lavender'`（薰衣草紫）/
+     * `'amber'`（琥珀橙）/ `'rose'`（樱花粉）/ `'mono'`（极简黑白）。
+     *
+     * 每套主题自带浅色 / 深色令牌与对应的开场白日景 / 夜景插画；
+     * 不传时使用组件库默认青绿主题。
+     */
+    colorTheme?: ColorTheme
     /** 输入框占位 */
     placeholder?: string
     /** 是否禁用输入（生成中） */
@@ -338,6 +348,7 @@ const props = withDefaults(
     userAvatar: '',
     showAvatar: true,
     theme: 'light',
+    colorTheme: undefined,
     placeholder: '输入消息，Enter 发送，Shift+Enter 换行',
     disabled: false,
     generating: false,

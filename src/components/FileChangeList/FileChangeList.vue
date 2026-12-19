@@ -100,13 +100,14 @@
       :change="activeChange"
       :labels="labels"
       :theme="drawerTheme"
+      :color-theme="drawerColorTheme"
     />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { FileChange, FileChangeLabels, FileChangeOpenMode, ThemeMode } from '@/types'
+import type { ColorTheme, FileChange, FileChangeLabels, FileChangeOpenMode, ThemeMode } from '@/types'
 import { splitFilePath } from '@/utils/diff'
 import FileChangeDiff from '@/components/FileChangeDiff/FileChangeDiff.vue'
 import FileChangeDrawer from '@/components/FileChangeDrawer/FileChangeDrawer.vue'
@@ -167,6 +168,7 @@ const collapsed = ref(props.defaultCollapsed)
 const drawerOpen = ref(false)
 const activeChange = ref<FileChange | null>(null)
 const drawerTheme = ref<ThemeMode>('light')
+const drawerColorTheme = ref<ColorTheme | undefined>(undefined)
 
 function keyOf(change: FileChange, index: number): string {
   return `${change.path}#${index}`
@@ -183,9 +185,17 @@ function readTheme(el: EventTarget | null): ThemeMode {
   return carrier?.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
 }
 
+/** 配色主题同 theme：抽屉挂在 body 上，从点击处最近的 data-acu-color-theme 读出来 */
+function readColorTheme(el: EventTarget | null): ColorTheme | undefined {
+  const node = el instanceof Element ? el : null
+  const raw = node?.closest('[data-acu-color-theme]')?.getAttribute('data-acu-color-theme')
+  return (raw || undefined) as ColorTheme | undefined
+}
+
 function onRowClick(change: FileChange, index: number, event: MouseEvent): void {
   if (props.openMode === 'drawer') {
     drawerTheme.value = readTheme(event.currentTarget)
+    drawerColorTheme.value = readColorTheme(event.currentTarget)
     activeChange.value = change
     drawerOpen.value = true
     return

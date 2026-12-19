@@ -1,0 +1,140 @@
+// ============================================================
+// ai-chat-ui · 内置配色主题（六套）
+//
+// 通过组件 prop `colorTheme`（或任意祖先上的 `data-acu-color-theme` 属性）启用：
+//   <ChatContainer color-theme="sky" ... />
+// 每套主题自带浅色 / 深色两档令牌，以及对应的开场白日景 / 夜景插画。
+// 不传时保持 theme.scss 里的默认青绿主题不变。
+//
+// 选择器约定：
+//   浅色：[data-acu-color-theme='x']（默认档；显式 data-theme='light' 也命中）
+//   深色：[data-acu-color-theme='x'][data-theme='dark']，以及 dark 祖先下的后代
+//         —— 组件拆开用时，colorTheme 可能挂在输入框自身、data-theme 在宿主外层。
+// ============================================================
+
+// 彩色主题共用的浅色中性面（取自 zen-gitsync 的物理底色，蓝灰调）
+@mixin theme-light-neutral {
+  --acu-bg: #ffffff;
+  --acu-surface: #f3f7fc;
+  --acu-surface-2: #e8eef7;
+  --acu-surface-hover: rgba(0, 0, 0, 0.045);
+  --acu-text: #1e293b;
+  --acu-text-secondary: #475569;
+  --acu-text-muted: #586980;
+  --acu-border: #dce4ef;
+  --acu-border-strong: #ced9e8;
+  --acu-card-bg: #ffffff;
+  --acu-card-border: #d6e0ee;
+  --acu-card-border-hover: #a8bad4;
+  --acu-code-inline-bg: #e8eef7;
+
+  // 思考块沿用 AI 角色色（紫），不随配色主题走
+  --acu-thinking-bg: color-mix(in srgb, #8b5cf6 9%, #ffffff);
+  --acu-thinking-text: #475569;
+  --acu-thinking-border: color-mix(in srgb, #8b5cf6 42%, transparent);
+  --acu-thinking-icon: #6d28d9;
+}
+
+@mixin theme-dark-neutral {
+  --acu-bg: #191f2b;
+  --acu-surface: #202837;
+  --acu-surface-2: #2a3445;
+  --acu-surface-hover: rgba(255, 255, 255, 0.07);
+  --acu-text: #f1f5f9;
+  --acu-text-secondary: #c5cfde;
+  --acu-text-muted: #a1b0c7;
+  --acu-border: #303a4c;
+  --acu-border-strong: rgba(255, 255, 255, 0.12);
+  --acu-card-bg: #202837;
+  --acu-card-border: #364259;
+  --acu-card-border-hover: rgba(255, 255, 255, 0.25);
+  --acu-code-inline-bg: #2a3445;
+
+  --acu-thinking-bg: color-mix(in srgb, #8b5cf6 9%, transparent);
+  --acu-thinking-text: #c5cfde;
+  --acu-thinking-border: color-mix(in srgb, #8b5cf6 42%, transparent);
+  --acu-thinking-icon: #a78bfa;
+}
+
+// $ink      浅色主色（文字 / 图标 / 链接）
+// $button   浅色按钮底（hover / active 由它混黑得到）
+// $selection 浅色用户气泡底
+// $night    深色主色
+// $night-selection 深色用户气泡底
+// $art-$day / $art-night 开场白日景 / 夜景插画（在 assets/welcome/ 下）
+@mixin color-theme($id, $ink, $button, $selection, $night, $night-selection, $art-day, $art-night, $art-filter: none) {
+  [data-acu-color-theme='#{$id}'] {
+    @include theme-light-neutral;
+
+    --acu-primary: #{$ink};
+    --acu-primary-hover: color-mix(in srgb, #{$button} 89%, black);
+    --acu-primary-active: color-mix(in srgb, #{$button} 78%, black);
+    --acu-primary-contrast: #ffffff;
+    --acu-primary-soft: color-mix(in srgb, #{$ink} 10%, transparent);
+    --acu-primary-soft-hover: color-mix(in srgb, #{$ink} 16%, transparent);
+
+    --acu-bubble-user-bg: #{$selection};
+    --acu-bubble-user-text: #1e293b;
+
+    --acu-welcome-art: url('../assets/welcome/#{$art-day}.webp');
+    --acu-welcome-art-filter: #{$art-filter};
+  }
+
+  [data-acu-color-theme='#{$id}'][data-theme='dark'],
+  [data-theme='dark'] [data-acu-color-theme='#{$id}']:not([data-theme='light']):not([data-theme='light'] *) {
+    @include theme-dark-neutral;
+
+    --acu-primary: #{$night};
+    --acu-primary-hover: color-mix(in srgb, #{$night} 78%, white);
+    --acu-primary-active: color-mix(in srgb, #{$night} 88%, black);
+    --acu-primary-contrast: #10141c;
+    --acu-primary-soft: color-mix(in srgb, #{$night} 10%, transparent);
+    --acu-primary-soft-hover: color-mix(in srgb, #{$night} 16%, transparent);
+
+    --acu-bubble-user-bg: #{$night-selection};
+    --acu-bubble-user-text: #f1f5f9;
+
+    --acu-welcome-art: url('../assets/welcome/#{$art-night}.webp');
+    --acu-welcome-art-filter: #{$art-filter};
+  }
+}
+
+//            id         ink       button     selection  night     nightSel   day        night      filter
+@include color-theme('sky',      #036eaa, #0376b4, #e0f2fe, #38bdf8, #173249, 'sky-day', 'sky-night');
+@include color-theme('jade',     #067367, #087d72, #def5ed, #61d7be, #1c403d, 'jade-day', 'jade-night');
+@include color-theme('lavender', #7043c6, #7851ca, #eee9ff, #bea5ff, #35294e, 'lavender-day', 'lavender-night');
+@include color-theme('amber',    #9a4c08, #b45309, #ffefd6, #ffbc63, #442f1d, 'amber-day', 'amber-night');
+@include color-theme('rose',     #b12d63, #c23870, #ffe5f0, #ff9fc6, #482638, 'rose-day', 'rose-night');
+@include color-theme('mono',     #202124, #27272a, #e9e9eb, #f4f4f5, #353539, 'mono-day', 'mono-night', grayscale(1));
+
+// 极简黑白：中性面也走无彩色（其余五套共用上面的蓝灰中性面）
+[data-acu-color-theme='mono'] {
+  --acu-surface: #f6f6f7;
+  --acu-surface-2: #ededee;
+  --acu-text: #202124;
+  --acu-text-secondary: #52525b;
+  --acu-text-muted: #64646c;
+  --acu-border: #e4e4e7;
+  --acu-border-strong: #d4d4d8;
+  --acu-card-border: #dddddf;
+  --acu-card-border-hover: #b8b8c0;
+  --acu-code-inline-bg: #ededee;
+  --acu-bubble-user-text: #202124;
+}
+
+[data-acu-color-theme='mono'][data-theme='dark'],
+[data-theme='dark'] [data-acu-color-theme='mono']:not([data-theme='light']):not([data-theme='light'] *) {
+  --acu-bg: #19191b;
+  --acu-surface: #202023;
+  --acu-surface-2: #303034;
+  --acu-text: #fafafa;
+  --acu-text-secondary: #d4d4d8;
+  --acu-text-muted: #a1a1aa;
+  --acu-border: #35353a;
+  --acu-border-strong: rgba(255, 255, 255, 0.14);
+  --acu-card-bg: #222225;
+  --acu-card-border: #3a3a40;
+  --acu-card-border-hover: #52525b;
+  --acu-code-inline-bg: #303034;
+  --acu-bubble-user-text: #fafafa;
+}

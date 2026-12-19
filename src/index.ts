@@ -165,6 +165,7 @@ export type {
   StreamChunkType,
   StreamChunk,
   ThemeMode,
+  ColorTheme,
   MermaidBlockConfig,
   MermaidLabels,
   MermaidThemeVariables,

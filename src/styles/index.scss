@@ -2,4 +2,5 @@
 // build 时由 src/index.ts 引入，产物为单一 ai-chat-ui.css
 // 消费方：import 'ai-chat-ui/style.css'
 @use './theme';
+@use './palettes';
 @use './base';

@@ -1,5 +1,5 @@
 <template>
-  <div class="acu-welcome">
+  <div class="acu-welcome" :data-acu-color-theme="colorTheme || undefined">
     <div class="acu-welcome-inner">
       <div class="acu-welcome-hero">
         <div class="acu-welcome-logo"><ZenMark /></div>
@@ -51,7 +51,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import ZenMark from '../ZenMark.vue'
-import type { PresetQuestion } from '@/types'
+import type { ColorTheme, PresetQuestion } from '@/types'
 
 const icons: Record<string, string> = {
   chat: 'M20 12a8.5 8.5 0 0 1-12 7.7L3 21l1.4-5A8.5 8.5 0 1 1 20 12ZM8 10h7m-7 4h4',
@@ -77,12 +77,21 @@ const props = withDefaults(
      * @default 'var(--acu-max-width)'
      */
     maxWidth?: string | number
+    /**
+     * 内置配色主题（六选一：sky / jade / lavender / amber / rose / mono）。
+     *
+     * 每套主题带自己的日景 / 夜景插画与配色令牌；单独使用 WelcomeScreen
+     * （外层已有 `.acu-root[data-theme]`）时传它即可，放在 ChatContainer
+     * 里时直接继承容器根节点的主题，无需重复传。
+     */
+    colorTheme?: ColorTheme
   }>(),
   {
     title: '你好，有什么可以帮你？',
     description: '试着问我任何问题，或选择下方的话题开始对话。',
     questions: () => [],
-    maxWidth: 'var(--acu-max-width)'
+    maxWidth: 'var(--acu-max-width)',
+    colorTheme: undefined
   }
 )
 
@@ -148,6 +157,42 @@ defineEmits<{
     mix-blend-mode: screen;
     opacity: 0.66;
   }
+}
+
+// ── 内置配色主题：每套主题自带日景 / 夜景插画 ────────────────
+// 默认主题走上面那套「单张 landscape + 深色反色」；启用配色主题后按原图
+// 正常混合，只做边缘羽化 + 中心柔光衬底，保证标题可读。
+// 两个选择器分别覆盖：属性挂在 WelcomeScreen 自身（独立使用）/ 挂在祖先
+// （放在 ChatContainer 里时属性在 .acu-chat 根节点上）。
+.acu-welcome[data-acu-color-theme] .acu-welcome-hero::before,
+[data-acu-color-theme] .acu-welcome .acu-welcome-hero::before {
+  background-size: cover;
+  background-position: center 23%;
+  filter: var(--acu-welcome-art-filter, none);
+  mix-blend-mode: normal;
+  opacity: 1;
+  mask-image: linear-gradient(transparent, black 13%, black 76%, transparent);
+}
+
+.acu-welcome[data-acu-color-theme] .acu-welcome-hero::after,
+[data-acu-color-theme] .acu-welcome .acu-welcome-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 42% 62% at 50% 64%, var(--acu-bg), transparent);
+}
+
+.acu-welcome[data-acu-color-theme] .acu-welcome-desc,
+[data-acu-color-theme] .acu-welcome .acu-welcome-desc {
+  text-shadow: 0 0 6px var(--acu-bg), 0 0 12px var(--acu-bg);
+}
+
+// 极简黑白：预设卡片的彩色图标一并去色
+.acu-welcome[data-acu-color-theme='mono'] .acu-preset-q-icon,
+[data-acu-color-theme='mono'] .acu-welcome .acu-preset-q-icon {
+  filter: grayscale(1);
 }
 
 .acu-welcome-logo {
@@ -297,6 +342,14 @@ defineEmits<{
   .acu-welcome-grid { gap: 10px; }
   .acu-preset-q { padding: 12px; gap: 10px; }
   .acu-preset-q-prompt { @include acu-ellipsis(1); }
+
+  // 配色主题的小容器档：保持插画在标题后方、压低存在感（覆盖上面默认档）
+  .acu-welcome[data-acu-color-theme] .acu-welcome-hero::before,
+  [data-acu-color-theme] .acu-welcome .acu-welcome-hero::before {
+    background-size: 100% auto;
+    background-position: center;
+    opacity: 0.55;
+  }
 }
 
 @container (min-width: 340px) and (max-width: 555px) {

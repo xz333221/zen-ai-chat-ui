@@ -602,6 +602,7 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 | `showAvatar`        | `boolean`                  | `true`     | 是否显示头像          |
 | `placeholder`       | `string`                   | 见默认     | 输入框占位文字        |
 | `theme`             | `'light' \| 'dark' \| 'auto'` | `'light'`  | 主题                  |
+| `colorTheme`        | `'sky' \| 'jade' \| 'lavender' \| 'amber' \| 'rose' \| 'mono'` | - | 内置配色主题：晴空蓝 / 翡翠绿 / 薰衣草紫 / 琥珀橙 / 樱花粉 / 极简黑白。每套自带浅色、深色令牌与开场白日景 / 夜景插画（详见「主题定制」） |
 | `disabled`          | `boolean`                  | `false`    | 禁用输入（生成中）    |
 | `generating`        | `boolean`                  | `false`    | 生成中：发送按钮变停止按钮，点击抛 `stop` |
 | `allowQueue`        | `boolean`                  | `false`    | 生成中允许发送（先排队）：Enter / 发送按钮照常抛 `send`，由宿主入队（详见上方「生成中排队发送」） |
@@ -646,6 +647,8 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 `MessageList`、`MessageBubble`、`ThinkingBlock`、`ToolCallBlock`、`ToolCallGroup`、`PlanBlock`、`FileChangeList`、`FileChangeDrawer`、`FileChangeDiff`、`MessageActions`、`MessageMeta`、`MessageRail`、`WelcomeScreen`、`ChatInput`、`AskUserPanel`、`ConversationList`、`MarkdownRenderer`、`FollowupSuggestions`、`ImagePreview` 均已导出，可单独使用。
 
 单独用时记得给它们套一层 `.acu-root`：盒模型重置（`box-sizing: border-box`）和主题令牌都挂在这个类下面，库靠它做到「组件内样式自洽、不污染宿主」。少了这层，`div` 类的根节点会退回 `content-box`（`width: 100%` + padding 就横着溢出），深色主题也不会生效。
+
+其中 `ChatInput`、`WelcomeScreen`、`FileChangeList`、`FileChangeDrawer` 也各自接受 `colorTheme`：输入框 / 开场白被拆出 `ChatContainer` 单独摆放时传它就能拿到对应配色的令牌和插画；放在 `ChatContainer` 里面时已从容器根节点继承，不用重复传。
 
 composable 也一并导出：`useStreaming`（流式接法见「流式输出」）、`useResolvedTheme`（把 `'auto'` 解析成 `'light' | 'dark'`，拆出输入框时要用，见「窄屏怎么办」）、`useMarkdown`。
 
@@ -1397,7 +1400,31 @@ messages.value.push({
 
 ## 主题定制
 
-覆盖任意 CSS 变量即可换肤，变量定义于 `:root`，切换深色用 `[data-theme="dark"]`：
+### 内置配色主题（`colorTheme`）
+
+不想自己配令牌时，直接选一套内置配色主题：每套都包含浅色 / 深色两档配色令牌，以及一张日景、一张夜景开场白插画（插画按需加载当前主题那一张，不随主题的全量下发）：
+
+| `colorTheme` | 配色 | 浅色主色 | 深色主色 |
+| --- | --- | --- | --- |
+| `'sky'` | 晴空蓝 | `#036eaa` | `#38bdf8` |
+| `'jade'` | 翡翠绿 | `#067367` | `#61d7be` |
+| `'lavender'` | 薰衣草紫 | `#7043c6` | `#bea5ff` |
+| `'amber'` | 琥珀橙 | `#9a4c08` | `#ffbc63` |
+| `'rose'` | 樱花粉 | `#b12d63` | `#ff9fc6` |
+| `'mono'` | 极简黑白 | `#202124` | `#f4f4f5` |
+
+```vue
+<ChatContainer :messages="messages" theme="auto" color-theme="sky" />
+```
+
+- **不传** `colorTheme` 时保持组件库默认的青绿主题，行为与旧版本一致。
+- 输入框 / 开场白拆出来单独用时，给那个 `ChatInput` / `WelcomeScreen` 也传同一个 `colorTheme`（`FileChangeDrawer` 会从打开位置自动读取最近的 `data-acu-color-theme`）。
+- 也可以不经过 prop：在任意祖先上挂 `data-acu-color-theme="sky"`，主题令牌与插画同样生效（组件内部就是读写这个属性）。
+- `mono` 主题会把开场白预设卡片的彩色图标一并去色。
+
+### 覆盖 CSS 变量换肤
+
+覆盖任意 CSS 变量即可继续微调，变量定义于 `:root`，切换深色用 `[data-theme="dark"]`：
 
 ```css
 :root {

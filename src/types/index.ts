@@ -3,6 +3,15 @@
 // 对消费方公开，便于在业务侧构造消息、预设问题等数据
 // ============================================================
 
+/**
+ * 内置配色主题 id（六套）。
+ *
+ * 通过 `ChatContainer` / `ChatInput` / `WelcomeScreen` 的 `colorTheme` 属性启用；
+ * 每套都含浅色 / 深色两档令牌与对应的开场白日景 / 夜景插画。
+ * 不传时走组件库的默认青绿主题。
+ */
+export type ColorTheme = 'sky' | 'jade' | 'lavender' | 'amber' | 'rose' | 'mono'
+
 /** 消息角色 */
 export type MessageRole = 'user' | 'assistant' | 'system'
 
