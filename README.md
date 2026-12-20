@@ -648,7 +648,7 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 
 单独用时记得给它们套一层 `.acu-root`：盒模型重置（`box-sizing: border-box`）和主题令牌都挂在这个类下面，库靠它做到「组件内样式自洽、不污染宿主」。少了这层，`div` 类的根节点会退回 `content-box`（`width: 100%` + padding 就横着溢出），深色主题也不会生效。
 
-其中 `ChatInput`、`WelcomeScreen`、`FileChangeList`、`FileChangeDrawer` 也各自接受 `colorTheme`：输入框 / 开场白被拆出 `ChatContainer` 单独摆放时传它就能拿到对应配色的令牌和插画；放在 `ChatContainer` 里面时已从容器根节点继承，不用重复传。
+其中 `ChatInput`、`WelcomeScreen`、`ConversationList`、`FileChangeList`、`FileChangeDrawer` 也各自接受 `colorTheme`：输入框 / 开场白 / 会话列表被拆出 `ChatContainer` 单独摆放时传它就能拿到对应配色的令牌和插画；放在 `ChatContainer` 或挂了 `data-acu-color-theme` 的容器里面时会自动继承，不用重复传。
 
 composable 也一并导出：`useStreaming`（流式接法见「流式输出」）、`useResolvedTheme`（把 `'auto'` 解析成 `'light' | 'dark'`，拆出输入框时要用，见「窄屏怎么办」）、`useMarkdown`。
 

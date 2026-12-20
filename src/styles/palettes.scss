@@ -63,7 +63,12 @@
 // $night-selection 深色用户气泡底
 // $art-$day / $art-night 开场白日景 / 夜景插画（在 assets/welcome/ 下）
 @mixin color-theme($id, $ink, $button, $selection, $night, $night-selection, $art-day, $art-night, $art-filter: none) {
-  [data-acu-color-theme='#{$id}'] {
+  // 属性所在的根节点 + 根节点内自带 data-theme 的后代
+  // （例如侧栏会话列表、独立输入框外层容器 —— 它们会命中 theme.scss 的
+  //  默认 [data-theme] 令牌，必须在这里用更高优先级改成当前配色）
+  [data-acu-color-theme='#{$id}'],
+  [data-acu-color-theme='#{$id}'][data-theme='light'],
+  [data-acu-color-theme='#{$id}'] [data-theme='light'] {
     @include theme-light-neutral;
 
     --acu-primary: #{$ink};
@@ -81,6 +86,7 @@
   }
 
   [data-acu-color-theme='#{$id}'][data-theme='dark'],
+  [data-acu-color-theme='#{$id}'] [data-theme='dark'],
   [data-theme='dark'] [data-acu-color-theme='#{$id}']:not([data-theme='light']):not([data-theme='light'] *) {
     @include theme-dark-neutral;
 
@@ -108,7 +114,9 @@
 @include color-theme('mono',     #202124, #27272a, #e9e9eb, #f4f4f5, #353539, 'mono-day', 'mono-night', grayscale(1));
 
 // 极简黑白：中性面也走无彩色（其余五套共用上面的蓝灰中性面）
-[data-acu-color-theme='mono'] {
+[data-acu-color-theme='mono'],
+[data-acu-color-theme='mono'][data-theme='light'],
+[data-acu-color-theme='mono'] [data-theme='light'] {
   --acu-surface: #f6f6f7;
   --acu-surface-2: #ededee;
   --acu-text: #202124;
@@ -123,6 +131,7 @@
 }
 
 [data-acu-color-theme='mono'][data-theme='dark'],
+[data-acu-color-theme='mono'] [data-theme='dark'],
 [data-theme='dark'] [data-acu-color-theme='mono']:not([data-theme='light']):not([data-theme='light'] *) {
   --acu-bg: #19191b;
   --acu-surface: #202023;

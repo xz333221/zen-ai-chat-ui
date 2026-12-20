@@ -10,6 +10,7 @@
   <div
     class="acu-conv"
     :class="{ 'is-compact': compact, 'is-collapsed': isCollapsed }"
+    :data-acu-color-theme="colorTheme || undefined"
   >
     <!--
       收纳条：整条都能点，展开回去。
@@ -218,7 +219,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import type { ConversationItem, ConversationListLabels } from '@/types'
+import type { ColorTheme, ConversationItem, ConversationListLabels } from '@/types'
 
 const props = withDefaults(
   defineProps<{
@@ -248,6 +249,13 @@ const props = withDefaults(
     collapsed?: boolean
     /** 文案覆盖（宿主项目要走 i18n 时传自己的翻译） */
     labels?: Partial<ConversationListLabels>
+    /**
+     * 内置配色主题（六选一：sky / jade / lavender / amber / rose / mono）。
+     *
+     * 会话列表常和 ChatContainer 并排摆放、不在它的 DOM 里，单独传它即可同步主色；
+     * 放在挂了 `data-acu-color-theme` 的容器内时会自动继承。
+     */
+    colorTheme?: ColorTheme
   }>(),
   {
     activeId: null,
@@ -259,7 +267,8 @@ const props = withDefaults(
     // 显式给 undefined：这样"没传"与"传了 false"能分开，
     // 非受控模式才成立（Boolean 类型不写 default 时 Vue 会把缺失值铸成 false）
     collapsed: undefined,
-    labels: undefined
+    labels: undefined,
+    colorTheme: undefined
   }
 )
 

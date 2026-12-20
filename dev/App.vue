@@ -1,5 +1,5 @@
 <template>
-  <div class="demo-app" :data-theme="resolvedTheme">
+  <div class="demo-app" :data-theme="resolvedTheme" :data-acu-color-theme="demoColorTheme">
     <header class="demo-header">
       <div class="demo-brand">
         <ZenMark class="demo-logo" />
