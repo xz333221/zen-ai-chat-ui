@@ -579,10 +579,33 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 | ----------- | -------- | ---- | ---- |
 | `gitBranch` | `string` | `''` | 当前 git 分支名。不传（或空串）则不渲染那一片 |
 | `model`     | `string` | `''` | 当前模型名。不传则不渲染那一片 |
+| `fileSpace` | `string` | `''` | 当前会话选定的文件空间值；空串 = 不设定（由 Agent 自行查找） |
+| `fileSpaces` | `FileSpaceOption[]` | - | 可选文件空间列表。传入（即使为空数组）才渲染左端选择器 |
+| `fileSpaceLabels` | `Partial<FileSpaceLabels>` | `{}` | 选择器文案覆盖（标题 / 不设定 / 搜索 / 空态） |
 
 两个都是**纯展示片**：库不读 git、也不认模型列表，宿主算好传进来，库只负责排版（超长省略 + `title` 全文）。它们因此不是按钮 —— 没有 hover 变色和指针光标，宿主没接点击时不会「看着能点、点了没反应」。想做成下拉选择器，在宿主侧覆盖即可。
 
-工具条的完整形态：`附件` · `git 分支` …… `上下文占用圆环` · `模型` · `发送 / 停止`（生成中且开了 `allowQueue` 时停止左侧多一颗「加入队列」）。
+工具条的完整形态：`附件` · `文件空间` · `git 分支` …… `上下文占用圆环` · `模型` · `发送 / 停止`（生成中且开了 `allowQueue` 时停止左侧多一颗「加入队列」）。
+
+### 文件空间选择器（`fileSpace` / `fileSpaces`）
+
+「文件空间」是宿主侧概念（通常是项目目录）。组件库负责展示与选择，不关心路径语义：
+
+```vue
+<ChatInput
+  :file-space="currentFileSpace"
+  :file-spaces="[
+    { value: 'D:\\ws\\zen-gitsync', label: 'zen-gitsync', title: 'D:\\ws\\zen-gitsync' },
+    { value: 'D:\\ws\\blog', label: 'blog' }
+  ]"
+  @update:file-space="currentFileSpace = $event"
+/>
+```
+
+- 工具条左端出现「文件夹图标 + 当前空间名 / 不设定空间 + 下拉箭头」，点开列出 **不设定空间** 与各候选；候选超过 8 个自动出现搜索框。`update:fileSpace` 回传选中的 `value`，空串 = 不设定。
+- **不传 `fileSpaces` 时选择器整体不渲染**，老宿主外观与行为不变。
+- 会话列表对应展示项：`ConversationItem.fileSpace`（`{ label, title?, icon? }`），渲染在元信息行右端；不传 = 未设定，不渲染徽标。
+- 欢迎页快捷卡片支持带文件空间：`PresetQuestion.fileSpace`（`FileSpaceOption`），卡片上会多一行小号弱化的空间名；点击 `select` 事件原样带回该字段，由宿主决定切换并发送。配合 `ChatContainer` / `WelcomeScreen` 的 `presetLoading` + `presetLoadingText`，可在 AI 现场生成建议时展示骨架卡片。
 
 ## 组件 API
 
@@ -630,6 +653,11 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 | `messageMetaConfig` | `MessageMetaConfig`        | -          | 耗时 / token 元信息行配置（详见下方） |
 | `messageRailConfig` | `MessageRailConfig`        | -          | 侧边消息条配置（详见下方） |
 | `maxWidth`          | `string \| number`         | -          | 内容列最大宽度，一处管开场白 / 消息列表 / 输入框；不传走 `--acu-max-width` 令牌（`min(100%, 920px)`）（详见下方） |
+| `fileSpace`         | `string`                   | `''`       | 当前会话选定的文件空间值（透传内置 `ChatInput`；详见「文件空间选择器」） |
+| `fileSpaces`        | `FileSpaceOption[]`        | -          | 可选文件空间列表；传入才渲染输入框里的空间选择器 |
+| `fileSpaceLabels`   | `Partial<FileSpaceLabels>` | -          | 文件空间选择器文案覆盖 |
+| `presetLoading`     | `boolean`                  | `false`    | 欢迎页预设问题生成中（`presetQuestions` 为空时展示骨架卡片） |
+| `presetLoadingText` | `string`                   | `'正在生成建议…'` | 预设问题生成中的提示文案 |
 
 | Event              | Payload                                                | 说明             |
 | ------------------ | ------------------------------------------------------ | ---------------- |
@@ -637,6 +665,7 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 | `select`           | `PresetQuestion`                                       | 点击预设问题     |
 | `retry`            | `ChatMessage`                                          | 重试失败消息     |
 | `followup-select`  | `(question: PresetQuestion, source: ChatMessage)`      | 点击追问建议     |
+| `update:fileSpace` | `string`                                               | 文件空间选择变化（空串 = 不设定） |
 | `stop`             | -                                                      | 点击输入框右侧「停止生成」 |
 | `unqueue`          | `id: string`                                           | 从排队条带移除一条（只有开了 `allowQueue` 才会发生） |
 | `flush-queued`     | -                                                      | 暂停态下点了队首「立即发送」：请宿主立刻把那条发出去 |

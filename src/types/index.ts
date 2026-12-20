@@ -557,6 +557,37 @@ export interface PreviewImage {
   name?: string
 }
 
+/**
+ * 文件空间选项（宿主提供的可选目录 / 项目）。
+ *
+ * 文件空间是宿主侧的概念（通常是项目目录）；库只负责把它展示成
+ * 「不设定 / 某个空间」的选择器，并把选中的 `value` 原样抛回宿主。
+ */
+export interface FileSpaceOption {
+  /** 稳定值（宿主通常用目录绝对路径），`update:fileSpace` 原样带回 */
+  value: string
+  /** 展示名（项目名） */
+  label: string
+  /** 悬停 / 次级信息（如完整路径） */
+  title?: string
+  /** 可选图标 URL（项目 favicon）；不传用库内文件夹图标 */
+  icon?: string
+}
+
+/** 文件空间选择器文案覆盖（宿主走 i18n 时传自己的翻译） */
+export interface FileSpaceLabels {
+  /** 选择器标题 / aria-label，默认「文件空间」 */
+  title: string
+  /** 未设定时的文案（芯片与「不设定」选项），默认「不设定空间」 */
+  unset: string
+  /** 「不设定」选项下的补充说明，默认「由 Agent 自行查找」 */
+  unsetHint: string
+  /** 候选较多时的搜索框占位，默认「搜索文件空间...」 */
+  search: string
+  /** 没有候选时的空态文案，默认「暂无文件空间」 */
+  empty: string
+}
+
 /** 预设问题 */
 export interface PresetQuestion {
   /** 唯一 id */
@@ -567,6 +598,11 @@ export interface PresetQuestion {
   prompt: string
   /** 可选 SVG 图标名（见 icons 组件） */
   icon?: string
+  /**
+   * 可选：这条建议对应的文件空间（AI 生成建议会带）。
+   * 卡片上会显示一个文件空间标签；点击时随 `select` 事件交给宿主切换/发送。
+   */
+  fileSpace?: FileSpaceOption
 }
 
 /** 追问建议配置项。两种简写形式：直接传数组，或传完整 config 对象 */
@@ -625,6 +661,18 @@ export interface ConversationItem {
   badge?: string
   /** 参与搜索匹配但不展示（如模型名） */
   searchText?: string
+  /**
+   * 可选：会话绑定的文件空间展示项。
+   * 不传 = 未设定（默认），列表行不渲染徽标；由宿主从会话元数据映射。
+   */
+  fileSpace?: {
+    /** 展示名（项目名） */
+    label: string
+    /** 悬停 / 次级信息（如完整路径） */
+    title?: string
+    /** 可选图标 URL；不传用库内文件夹图标 */
+    icon?: string
+  }
 }
 
 /** 会话列表可覆盖的文案（宿主项目要走 i18n 时传自己的翻译） */

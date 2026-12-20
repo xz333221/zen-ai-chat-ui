@@ -151,13 +151,31 @@
               <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z" />
             </svg>
             <span class="acu-conv-title">{{ item.title || label.untitled }}</span>
-            <span v-if="item.generatingText" class="acu-conv-meta is-generating">
-              <span class="acu-conv-dot" aria-hidden="true"></span>
-              <span>{{ item.generatingText }}</span>
-            </span>
-            <span v-else-if="item.meta || item.badge" class="acu-conv-meta">
-              <span v-if="item.badge" class="acu-conv-badge">{{ item.badge }}</span>
-              <span v-if="item.meta" class="acu-conv-meta-text">{{ item.meta }}</span>
+            <span
+              v-if="item.generatingText || item.meta || item.badge || item.fileSpace"
+              class="acu-conv-meta"
+              :class="{ 'is-generating': !!item.generatingText }"
+            >
+              <template v-if="item.generatingText">
+                <span class="acu-conv-dot" aria-hidden="true"></span>
+                <span class="acu-conv-meta-text">{{ item.generatingText }}</span>
+              </template>
+              <template v-else>
+                <span v-if="item.badge" class="acu-conv-badge">{{ item.badge }}</span>
+                <span v-if="item.meta" class="acu-conv-meta-text">{{ item.meta }}</span>
+              </template>
+              <!-- 文件空间徽标：未设定时不渲染；设定了就贴在这一行右端 -->
+              <span
+                v-if="item.fileSpace"
+                class="acu-conv-space"
+                :title="item.fileSpace.title || item.fileSpace.label"
+              >
+                <img v-if="item.fileSpace.icon" :src="item.fileSpace.icon" alt="" />
+                <svg v-else viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                </svg>
+                <span class="acu-conv-space-label">{{ item.fileSpace.label }}</span>
+              </span>
             </span>
           </button>
 
@@ -604,6 +622,36 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
   border-radius: var(--acu-radius-xs);
   font-size: var(--acu-font-size-2xs);
   line-height: 1.5;
+}
+
+/* 文件空间徽标：贴在元信息行右端，弱化底色；名字过长时省略，完整路径在 title */
+.acu-conv-space {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  margin-left: auto;
+  max-width: 48%;
+  padding: 0 5px;
+  border-radius: var(--acu-radius-xs);
+  background: var(--acu-surface-2);
+  color: var(--acu-text-secondary);
+  font-size: var(--acu-font-size-2xs);
+  line-height: 1.6;
+
+  img {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    object-fit: contain;
+  }
+  svg { flex: none; }
+}
+
+.acu-conv-space-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .acu-conv-dot {

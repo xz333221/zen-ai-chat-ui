@@ -7,6 +7,22 @@
         <p v-if="description" class="acu-welcome-desc">{{ description }}</p>
       </div>
 
+      <!-- 预设问题生成中（如 AI 按最近对话生成建议）：骨架卡片占位，不留空白 -->
+      <div v-if="loading && !questions.length" class="acu-welcome-presets" :style="{ maxWidth: innerMaxWidth }">
+        <div class="acu-welcome-loading" role="status" aria-live="polite">
+          <span class="acu-welcome-loading-text">{{ loadingText }}</span>
+          <div class="acu-welcome-grid" aria-hidden="true">
+            <div v-for="n in 4" :key="n" class="acu-preset-q is-skeleton">
+              <span class="acu-preset-q-icon acu-skeleton-block" />
+              <span class="acu-preset-q-body">
+                <span class="acu-skeleton-line is-short" />
+                <span class="acu-skeleton-line" />
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div v-if="questions.length" class="acu-welcome-presets" :style="{ maxWidth: innerMaxWidth }">
         <div class="acu-welcome-grid">
           <button
@@ -25,6 +41,13 @@
             <span class="acu-preset-q-body">
               <span class="acu-preset-q-label">{{ q.label }}</span>
               <span v-if="q.prompt && q.prompt !== q.label" class="acu-preset-q-prompt">{{ q.prompt }}</span>
+              <span v-if="q.fileSpace" class="acu-preset-q-space" :title="q.fileSpace.title || q.fileSpace.label">
+                <img v-if="q.fileSpace.icon" :src="q.fileSpace.icon" alt="" />
+                <svg v-else viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                </svg>
+                <span class="acu-preset-q-space-label">{{ q.fileSpace.label }}</span>
+              </span>
             </span>
             <svg class="acu-preset-q-arrow" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M6 18 18 6M6 6h12v12" />
@@ -85,13 +108,19 @@ const props = withDefaults(
      * 里时直接继承容器根节点的主题，无需重复传。
      */
     colorTheme?: ColorTheme
+    /** 预设问题是否正在生成（true 且 questions 为空时显示骨架占位） */
+    loading?: boolean
+    /** 生成中的提示文案 */
+    loadingText?: string
   }>(),
   {
     title: '你好，有什么可以帮你？',
     description: '试着问我任何问题，或选择下方的话题开始对话。',
     questions: () => [],
     maxWidth: 'var(--acu-max-width)',
-    colorTheme: undefined
+    colorTheme: undefined,
+    loading: false,
+    loadingText: '正在生成建议…'
   }
 )
 
@@ -298,6 +327,64 @@ defineEmits<{
   color: var(--acu-text-muted);
   font-size: var(--acu-font-size-sm);
   @include acu-ellipsis(2);
+}
+
+/* 预设卡片附带的文件空间（AI 生成的建议会带）：小号弱化展示，不抢标题 */
+.acu-preset-q-space {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-top: 6px;
+  color: var(--acu-text-muted);
+  font-size: var(--acu-font-size-2xs);
+  line-height: 1.35;
+
+  img {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    object-fit: contain;
+  }
+  svg { flex: none; }
+}
+
+.acu-preset-q-space-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 生成中的骨架卡片（不接收指针事件，避免误点） */
+.acu-welcome-loading-text {
+  display: block;
+  margin-bottom: var(--acu-space-3);
+  color: var(--acu-text-secondary);
+  font-size: var(--acu-font-size-sm);
+}
+
+.acu-preset-q.is-skeleton {
+  pointer-events: none;
+  cursor: default;
+}
+
+.acu-skeleton-block,
+.acu-skeleton-line {
+  background: var(--acu-surface);
+  animation: acu-welcome-pulse 1.5s ease-in-out infinite;
+}
+
+.acu-skeleton-line {
+  display: block;
+  height: 9px;
+  border-radius: var(--acu-radius-full);
+
+  &.is-short { width: 46%; margin-bottom: 8px; }
+}
+
+@keyframes acu-welcome-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 .acu-preset-q-arrow {

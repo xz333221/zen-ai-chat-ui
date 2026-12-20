@@ -206,6 +206,9 @@
           ref="inputRef"
           :placeholder="inputPlaceholder"
           :color-theme="demoColorTheme"
+          :file-space="demoFileSpace"
+          :file-spaces="demoFileSpaces"
+          @update:file-space="demoFileSpace = $event"
           :disabled="cfg.forceDisabled"
           :generating="busy || cfg.forceGenerating"
           :allow-queue="cfg.queueAllow"
@@ -1122,8 +1125,24 @@ async function copyDebugJson() {
   }
 }
 
+/** 演示用的文件空间候选（真实项目里由宿主传自己的项目 / 目录清单） */
+const demoFileSpaces = [
+  { value: 'D:\\workspace\\github_workspace\\zen-ai-chat-ui', label: 'zen-ai-chat-ui', title: 'D:\\workspace\\github_workspace\\zen-ai-chat-ui' },
+  { value: 'D:\\workspace\\github_workspace\\zen-gitsync', label: 'zen-gitsync', title: 'D:\\workspace\\github_workspace\\zen-gitsync' },
+  { value: 'D:\\workspace\\gitee_workspace\\flowdash\\blog', label: 'blog', title: 'D:\\workspace\\gitee_workspace\\flowdash\\blog' },
+  { value: 'D:\\workspace\\gitee_workspace\\flowdash\\home2026', label: 'home2026', title: 'D:\\workspace\\gitee_workspace\\flowdash\\home2026' },
+  { value: 'C:\\Users\\xuze', label: 'xuze', title: 'C:\\Users\\xuze' }
+]
+const demoFileSpace = ref('')
+
 const presetQuestions: PresetQuestion[] = [
-  { id: 'q1', icon: 'layers', label: '认识组件库', prompt: '介绍一下组件库的能力' },
+  {
+    id: 'q1',
+    icon: 'layers',
+    label: '认识组件库',
+    prompt: '介绍一下组件库的能力',
+    fileSpace: { value: demoFileSpaces[0].value, label: demoFileSpaces[0].label, title: demoFileSpaces[0].title }
+  },
   { id: 'q2', icon: 'code', label: '接入流式输出', prompt: '如何逐字显示回复？' },
   { id: 'q3', icon: 'file', label: '渲染 Markdown', prompt: '展示代码块、表格和列表' },
   { id: 'q6', icon: 'tools', label: '排查项目报错', prompt: '帮我排查一下项目报错' },
@@ -1233,10 +1252,17 @@ const demoConversations = ref<ConversationItem[]>(
 )
 const demoActiveId = ref<string | null>(null)
 
+/** 演示用的文件空间徽标：前两条会话固定展示，其余未设定（不渲染徽标） */
+const demoConvFileSpaces: Record<number, { label: string; title?: string }> = {
+  0: { label: 'zen-gitsync', title: 'D:\\workspace\\github_workspace\\zen-gitsync' },
+  1: { label: 'blog', title: 'D:\\workspace\\gitee_workspace\\flowdash\\blog' }
+}
+
 /** 首项按配置展示"生成中"徽标（generatingText 非空时替代 meta） */
 const convItems = computed<ConversationItem[]>(() =>
   demoConversations.value.map((item, index) => ({
     ...item,
+    fileSpace: item.fileSpace ?? demoConvFileSpaces[index],
     generatingText: cfg.convGenerating && index === 0 ? '正在生成中...' : undefined
   }))
 )

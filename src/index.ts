@@ -156,6 +156,8 @@ export type {
   PreviewImage,
   MessageRailConfig,
   PresetQuestion,
+  FileSpaceOption,
+  FileSpaceLabels,
   AskUserQuestion,
   AskUserLabels,
   ConversationItem,

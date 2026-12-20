@@ -18,6 +18,8 @@
         :description="welcomeDescription"
         :questions="presetQuestions"
         :max-width="cssMaxWidth"
+        :loading="presetLoading"
+        :loading-text="presetLoadingText"
         @select="onSelectPreset"
       />
       <MessageList
@@ -81,11 +83,15 @@
         :git-branch="gitBranch"
         :model="model"
         :model-icon="modelIcon"
+        :file-space="fileSpace"
+        :file-spaces="fileSpaces"
+        :file-space-labels="fileSpaceLabels"
         @send="onSend"
         @stop="$emit('stop')"
         @unqueue="(id) => $emit('unqueue', id)"
         @edit-queued="(id) => $emit('edit-queued', id)"
         @flush-queued="$emit('flush-queued')"
+        @update:file-space="(value) => $emit('update:fileSpace', value)"
       />
     </div>
   </div>
@@ -98,6 +104,8 @@ import type {
   PresetQuestion,
   ThemeMode,
   ColorTheme,
+  FileSpaceOption,
+  FileSpaceLabels,
   UploadConfig,
   SelectedFile,
   FollowupInput,
@@ -250,6 +258,23 @@ const props = withDefaults(
     /** 模型服务商图标（URL / data URI），透传给内置 ChatInput 的 `modelIcon`。 */
     modelIcon?: string
     /**
+     * 当前会话选定的文件空间值（透传内置 ChatInput；空串 = 不设定）。
+     * 只有传入 `fileSpaces` 时输入框工具条才显示选择器。
+     */
+    fileSpace?: string
+    /** 可选文件空间列表（透传内置 ChatInput） */
+    fileSpaces?: FileSpaceOption[]
+    /** 文件空间选择器文案覆盖（走 i18n 时传） */
+    fileSpaceLabels?: Partial<FileSpaceLabels>
+    /**
+     * 欢迎页预设问题是否正在生成（如 AI 按最近对话生成建议时）。
+     * 为 true 且 `presetQuestions` 为空时展示骨架卡片而不是空白。
+     * @default false
+     */
+    presetLoading?: boolean
+    /** 预设问题生成中的提示文案（宿主走 i18n 时传） */
+    presetLoadingText?: string
+    /**
      * 追问建议。
      * - 传数组：静态追问，每条 assistant 完成都展示同样的卡片
      * - 传对象：可启用 provider 动态生成、title、mode 等高级配置
@@ -366,6 +391,11 @@ const props = withDefaults(
     gitBranch: '',
     model: '',
     modelIcon: '',
+    fileSpace: '',
+    fileSpaces: undefined,
+    fileSpaceLabels: undefined,
+    presetLoading: false,
+    presetLoadingText: undefined,
     followup: undefined,
     toolCallsConfig: undefined,
     planConfig: undefined,
@@ -432,6 +462,8 @@ const emit = defineEmits<{
   (e: 'flush-queued'): void
   /** 用户回答了提问面板：单选 1 项、多选 N 项，自由输入作为额外一项 */
   (e: 'answer', answers: string[]): void
+  /** 文件空间选择变化（空串 = 不设定空间） */
+  (e: 'update:fileSpace', value: string): void
 }>()
 
 const listRef = ref<InstanceType<typeof MessageList> | null>(null)

@@ -9,6 +9,7 @@
     - git 分支 / 模型（`gitBranch` / `model`）：宿主算好传进来，库只负责在工具条上展示
   -->
   <div
+    ref="wrapRef"
     class="acu-input-wrap"
     :class="{ 'is-dragging': isDragging, 'is-disabled': disabled, 'is-generating': generating }"
     :data-acu-color-theme="colorTheme || undefined"
@@ -148,7 +149,7 @@
 
     <!--
       工具条：底部常驻操作行（WorkBuddy 同款布局）。
-      左组：附件（+）、git 分支；右组：上下文占用圆环、模型、发送 / 停止。
+      左组：附件（+）、文件空间（可选）、git 分支；右组：上下文占用圆环、模型、发送 / 停止。
       git 分支与模型是**纯展示片**（宿主算好传进来，库不碰 git、也不认模型列表），
       所以是 span 不是 button —— 不给它们假装能点的 hover 与光标。
     -->
@@ -173,6 +174,109 @@
         :multiple="uploadConfig.multiple"
         @change="onFileChange"
       />
+
+      <!--
+        文件空间选择器：展示当前会话绑定的空间，点开可选项目或「不设定空间」。
+        只有宿主传了 `fileSpaces`（即使为空数组）才渲染 —— 老消费方不传时输入框
+        外观与行为保持原样。选中值通过 update:fileSpace 抛回，空串 = 不设定。
+      -->
+      <div v-if="showFileSpace" ref="spaceWrapRef" class="acu-input-space" @click.stop>
+        <button
+          ref="spaceBtnRef"
+          type="button"
+          class="acu-input-chip is-space"
+          :class="{ 'is-unset': !fileSpace, 'is-open': spaceOpen }"
+          :disabled="disabled"
+          aria-haspopup="listbox"
+          :aria-expanded="spaceOpen"
+          :aria-label="`${spaceText.title}：${spaceDisplay}`"
+          :title="spaceTitle"
+          @click="toggleSpaceMenu"
+          @keydown.esc.stop="closeSpaceMenu(true)"
+        >
+          <span class="acu-input-chip-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+          </span>
+          <span class="acu-input-chip-label">{{ spaceDisplay }}</span>
+          <svg class="acu-input-chip-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+        <div
+          v-if="spaceOpen"
+          class="acu-space-menu"
+          role="listbox"
+          :aria-label="spaceText.title"
+          @click.stop
+          @keydown.esc.stop="closeSpaceMenu(true)"
+        >
+          <div v-if="showSpaceSearch" class="acu-space-search">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.2" y2="16.2" />
+            </svg>
+            <input
+              ref="spaceSearchRef"
+              v-model="spaceQuery"
+              type="text"
+              :placeholder="spaceText.search"
+              :aria-label="spaceText.search"
+            />
+          </div>
+          <div class="acu-space-list">
+            <button
+              type="button"
+              role="option"
+              class="acu-space-item"
+              :class="{ 'is-selected': !fileSpace }"
+              :aria-selected="!fileSpace"
+              @click="pickFileSpace('')"
+            >
+              <span class="acu-space-item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                  <line x1="9" y1="13.5" x2="15" y2="13.5" />
+                </svg>
+              </span>
+              <span class="acu-space-item-body">
+                <span class="acu-space-item-label">{{ spaceText.unset }}</span>
+                <span class="acu-space-item-hint">{{ spaceText.unsetHint }}</span>
+              </span>
+              <svg v-if="!fileSpace" class="acu-space-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </button>
+            <button
+              v-for="opt in filteredSpaces"
+              :key="opt.value"
+              type="button"
+              role="option"
+              class="acu-space-item"
+              :class="{ 'is-selected': opt.value === fileSpace }"
+              :aria-selected="opt.value === fileSpace"
+              :title="opt.title || opt.label"
+              @click="pickFileSpace(opt.value)"
+            >
+              <span class="acu-space-item-icon" aria-hidden="true">
+                <img v-if="opt.icon" :src="opt.icon" alt="" />
+                <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                </svg>
+              </span>
+              <span class="acu-space-item-body">
+                <span class="acu-space-item-label">{{ opt.label }}</span>
+                <span v-if="opt.title && opt.title !== opt.label" class="acu-space-item-hint">{{ opt.title }}</span>
+              </span>
+              <svg v-if="opt.value === fileSpace" class="acu-space-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </button>
+            <p v-if="!filteredSpaces.length" class="acu-space-empty">{{ spaceText.empty }}</p>
+          </div>
+        </div>
+      </div>
 
       <span v-if="gitBranch" class="acu-input-chip is-git" :title="gitBranch">
         <span class="acu-input-chip-icon" aria-hidden="true">
@@ -308,8 +412,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted } from 'vue'
-import type { SelectedFile, UploadConfig, ContextUsage, QueuedMessage, QueueLabels, ColorTheme } from '@/types'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
+import type { SelectedFile, UploadConfig, ContextUsage, QueuedMessage, QueueLabels, ColorTheme, FileSpaceOption, FileSpaceLabels } from '@/types'
 import { uid, isImageType } from '@/utils/format'
 import ImagePreview from '@/components/ImagePreview/ImagePreview.vue'
 
@@ -393,6 +497,20 @@ const props = withDefaults(
      * 报的真实用量还是本地估算？），写死一个口径等于逼每个宿主绕开它。
      */
     contextUsage?: ContextUsage | null
+    /**
+     * 当前会话选定的文件空间值（通常为目录路径）。
+     * 空串 = 不设定（默认）—— 由 Agent 自己在需要时查找工作目录。
+     * 只有宿主同时传 `fileSpaces` 时工具条才显示文件空间选择器。
+     * @default ''
+     */
+    fileSpace?: string
+    /**
+     * 可选文件空间列表。传入（即使为空数组）才渲染工具条左端的选择器；
+     * 不传时整个选择器不出现，保持老用法外观不变。
+     */
+    fileSpaces?: FileSpaceOption[]
+    /** 文件空间选择器文案覆盖（宿主走 i18n 时传） */
+    fileSpaceLabels?: Partial<FileSpaceLabels>
   }>(),
   {
     placeholder: '输入消息，Enter 发送，Shift+Enter 换行',
@@ -408,7 +526,10 @@ const props = withDefaults(
     contextUsage: null,
     gitBranch: '',
     model: '',
-    modelIcon: ''
+    modelIcon: '',
+    fileSpace: '',
+    fileSpaces: undefined,
+    fileSpaceLabels: () => ({})
   }
 )
 
@@ -424,7 +545,90 @@ const emit = defineEmits<{
   (e: 'edit-queued', id: string): void
   /** 暂停态下手动接续：请宿主立刻发队首那条 */
   (e: 'flush-queued'): void
+  /** 文件空间选择变化（空串 = 不设定空间） */
+  (e: 'update:fileSpace', value: string): void
 }>()
+
+// —— 文件空间选择器 —— //
+const wrapRef = ref<HTMLElement | null>(null)
+const spaceWrapRef = ref<HTMLElement | null>(null)
+const spaceBtnRef = ref<HTMLButtonElement | null>(null)
+const spaceSearchRef = ref<HTMLInputElement | null>(null)
+const spaceOpen = ref(false)
+const spaceQuery = ref('')
+
+const showFileSpace = computed(() => props.fileSpaces !== undefined)
+const spaceText = computed(() => {
+  const l = props.fileSpaceLabels || {}
+  return {
+    title: l.title ?? '文件空间',
+    unset: l.unset ?? '不设定空间',
+    unsetHint: l.unsetHint ?? '由 Agent 自行查找',
+    search: l.search ?? '搜索文件空间...',
+    empty: l.empty ?? '暂无文件空间'
+  }
+})
+const selectedSpace = computed(() => (props.fileSpaces || []).find(o => o.value === props.fileSpace))
+const spaceDisplay = computed(() => {
+  if (selectedSpace.value) return selectedSpace.value.label
+  if (props.fileSpace) {
+    const parts = props.fileSpace.split(/[\\/]/).filter(Boolean)
+    return parts[parts.length - 1] || props.fileSpace
+  }
+  return spaceText.value.unset
+})
+const spaceTitle = computed(() => {
+  const t = spaceText.value.title
+  if (selectedSpace.value) return `${t}：${selectedSpace.value.title || selectedSpace.value.label}`
+  if (props.fileSpace) return `${t}：${props.fileSpace}`
+  return `${t}：${spaceText.value.unset}`
+})
+const showSpaceSearch = computed(() => (props.fileSpaces?.length || 0) > 8)
+const filteredSpaces = computed(() => {
+  const list = props.fileSpaces || []
+  const q = spaceQuery.value.trim().toLowerCase()
+  if (!q) return list
+  return list.filter(o =>
+    o.label.toLowerCase().includes(q)
+    || (o.title || '').toLowerCase().includes(q)
+    || o.value.toLowerCase().includes(q)
+  )
+})
+
+function toggleSpaceMenu() {
+  if (props.disabled) return
+  spaceOpen.value = !spaceOpen.value
+  if (spaceOpen.value) spaceQuery.value = ''
+}
+
+function closeSpaceMenu(refocus = false) {
+  if (!spaceOpen.value) return
+  spaceOpen.value = false
+  spaceQuery.value = ''
+  if (refocus) nextTick(() => spaceBtnRef.value?.focus())
+}
+
+function pickFileSpace(value: string) {
+  emit('update:fileSpace', value)
+  closeSpaceMenu(true)
+}
+
+function onSpaceOutside(event: PointerEvent) {
+  if (!spaceOpen.value) return
+  const target = event.target as Node | null
+  if (spaceWrapRef.value && target && !spaceWrapRef.value.contains(target)) closeSpaceMenu()
+}
+
+watch(spaceOpen, (open) => {
+  if (typeof document === 'undefined') return
+  if (open) document.addEventListener('pointerdown', onSpaceOutside, true)
+  else document.removeEventListener('pointerdown', onSpaceOutside, true)
+  if (open) nextTick(() => { if (showSpaceSearch.value) spaceSearchRef.value?.focus() })
+})
+
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') document.removeEventListener('pointerdown', onSpaceOutside, true)
+})
 
 const draft = ref('')
 const pendingFiles = ref<SelectedFile[]>([])
@@ -1246,6 +1450,182 @@ defineExpose({
   max-width: none;
 }
 
+/* ── 文件空间选择器 ──────────────────────────────────────── */
+.acu-input-space {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.acu-input-chip.is-space {
+  appearance: none;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+  max-width: 190px;
+  padding: 0 var(--acu-space-1-5);
+  transition: background-color var(--acu-duration-fast) var(--acu-easing),
+    color var(--acu-duration-fast) var(--acu-easing);
+  @include acu-focus-ring(1px);
+
+  &:hover:not(:disabled),
+  &.is-open {
+    background: var(--acu-surface-hover);
+    color: var(--acu-text);
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  &.is-unset {
+    color: var(--acu-text-muted);
+  }
+  .acu-input-chip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+}
+
+.acu-input-chip-chevron {
+  flex-shrink: 0;
+  margin-left: -2px;
+  transition: transform var(--acu-duration-fast) var(--acu-easing);
+  .is-open & { transform: rotate(180deg); }
+}
+
+.acu-space-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+  width: min(280px, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid var(--acu-card-border);
+  border-radius: var(--acu-radius-md);
+  background: var(--acu-card-bg);
+  color: var(--acu-text);
+  box-shadow: var(--acu-shadow-lg);
+}
+
+.acu-space-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+  border-radius: var(--acu-radius-sm);
+  background: var(--acu-surface);
+  color: var(--acu-text-muted);
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--acu-text);
+    font-family: inherit;
+    font-size: var(--acu-font-size-xs);
+    &::placeholder { color: var(--acu-text-muted); }
+  }
+}
+
+.acu-space-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+  @include acu-scrollbar(5px);
+}
+
+.acu-space-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  border: none;
+  border-radius: var(--acu-radius-sm);
+  background: transparent;
+  color: var(--acu-text-secondary);
+  font-family: inherit;
+  font-size: var(--acu-font-size-xs);
+  text-align: left;
+  cursor: pointer;
+  @include acu-focus-ring(1px);
+
+  &:hover {
+    background: var(--acu-surface-hover);
+    color: var(--acu-text);
+  }
+  &.is-selected {
+    background: var(--acu-primary-soft);
+    color: var(--acu-text);
+  }
+}
+
+.acu-space-item-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--acu-radius-xs);
+  overflow: hidden;
+  color: var(--acu-text-muted);
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.acu-space-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.acu-space-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--acu-text);
+  font-size: var(--acu-font-size-xs);
+  line-height: 1.35;
+}
+
+.acu-space-item-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--acu-text-muted);
+  font-size: var(--acu-font-size-2xs);
+  line-height: 1.3;
+}
+
+.acu-space-check {
+  flex-shrink: 0;
+  color: var(--acu-primary);
+}
+
+.acu-space-empty {
+  margin: 8px 6px;
+  color: var(--acu-text-muted);
+  font-size: var(--acu-font-size-xs);
+  text-align: center;
+}
+
 .acu-input-chip-icon {
   flex-shrink: 0;
   display: inline-flex;
@@ -1348,5 +1728,6 @@ defineExpose({
   .acu-input-chip { padding: 0 3px; gap: 4px; }
   .acu-input-chip.is-git { max-width: 30%; }
   .acu-input-chip.is-model { overflow: hidden; }
+  .acu-input-chip.is-space { max-width: 128px; }
 }
 </style>
