@@ -115,10 +115,6 @@
   border-radius: var(--acu-radius-sm);
   background: var(--acu-thinking-bg);
   overflow: hidden;
-
-  &.is-streaming {
-    box-shadow: inset 3px 0 var(--acu-primary);
-  }
 }
 
 .acu-thinking-header {

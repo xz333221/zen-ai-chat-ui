@@ -3,7 +3,7 @@
     思考（reasoning）内容块。
     - streaming：默认展开，标题显示"思考中"+三点动画，正文带流式光标
     - done：可折叠，标题显示"思考"，默认折叠
-    - 样式区别于正式回答：弱化配色、左侧细线、更小字号
+    - 样式区别于正式回答：弱化配色、整块淡底 + 圆角、更小字号
     - 正文超出高度上限时内部滚动（见 ThinkingConfig），避免长思考把气泡撑得过高
   -->
   <div class="acu-thinking" :class="{ 'is-streaming': streaming }">
