@@ -644,6 +644,19 @@ export interface AskUserLabels {
   collapse?: string
 }
 
+/**
+ * 会话条目的自定义图标（见 ConversationItem.icon）。
+ * 不传 = 库内默认的对话气泡。
+ */
+export interface ConversationItemIcon {
+  /** 图片地址（http(s) / data: / 相对路径）；与 text 同时给时优先图片 */
+  src?: string
+  /** 文字或 emoji（如 "🐭"、"飞"） */
+  text?: string
+  /** 悬停提示 */
+  title?: string
+}
+
 /** 会话列表里的一条会话（见 ConversationList） */
 export interface ConversationItem {
   /** 唯一 id */
@@ -661,6 +674,11 @@ export interface ConversationItem {
   badge?: string
   /** 参与搜索匹配但不展示（如模型名） */
   searchText?: string
+  /**
+   * 可选：条目左侧图标（如飞书消息 / 跨机器来源的标识）。
+   * 不传 = 库内默认的对话气泡；传了但 src / text 都为空 = 同样回落默认气泡。
+   */
+  icon?: ConversationItemIcon
   /**
    * 可选：会话绑定的文件空间展示项。
    * 不传 = 未设定（默认），列表行不渲染徽标；由宿主从会话元数据映射。

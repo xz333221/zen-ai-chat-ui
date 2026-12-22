@@ -147,7 +147,17 @@
             @click="emit('select', item.id, item)"
             @dblclick="startRename(item.id, item.title)"
           >
-            <svg class="acu-conv-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+            <!-- 自定义图标（item.icon：图片或 emoji/文字）；没传就回落到库内默认的对话气泡 -->
+            <span
+              v-if="item.icon && (item.icon.src || item.icon.text)"
+              class="acu-conv-icon acu-conv-icon--custom"
+              :title="item.icon.title"
+              aria-hidden="true"
+            >
+              <img v-if="item.icon.src" :src="item.icon.src" alt="" />
+              <template v-else>{{ item.icon.text }}</template>
+            </span>
+            <svg v-else class="acu-conv-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z" />
             </svg>
             <span class="acu-conv-title">{{ item.title || label.untitled }}</span>
@@ -564,6 +574,28 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
   left: 12px;
   top: 14px;
   color: var(--acu-text-muted);
+}
+
+/* 自定义图标：与默认 svg 同一个落点（left 12px / top 14px），16×16 盒子。
+   img 铺满并裁成小圆角；emoji/文字居中当图标用。 */
+.acu-conv-icon--custom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1;
+  user-select: none;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 4px;
+  }
 }
 
 .acu-conv-main {
