@@ -161,6 +161,7 @@ export type {
   AskUserQuestion,
   AskUserLabels,
   ConversationItem,
+  ConversationItemIcon,
   ConversationListLabels,
   FollowupInput,
   FollowupConfig,
