@@ -454,6 +454,15 @@ export interface MessageMetaConfig {
    */
   showForUser?: boolean
   /**
+   * 单独指定「只在悬停消息时才淡入」的项。
+   *
+   * 和 visibility 不冲突：visibility 管整行，这里只把列出的几项拆出来
+   * （典型是 time —— 结束时间属于回看类信息，常驻太抢眼，悬停气泡时再出现）。
+   * 触摸设备（没有 hover）上照样退化常显。
+   * @default []
+   */
+  hoverItems?: MessageMetaItem[]
+  /**
    * 元信息的显隐时机。
    *
    * - `'hover'`：与操作栏一致，鼠标悬停该条消息 / 键盘聚焦时才淡入。

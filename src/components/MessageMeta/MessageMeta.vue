@@ -1,6 +1,6 @@
 <template>
   <!--
-    消息元信息行：耗时 / 首字延迟 / token 用量 / 发送时间。
+    消息元信息行：耗时 / 首字延迟 / token 用量 / 对话结束时间。
     纯展示，不含交互；对齐方式由父级（MessageBubble）决定。
     流式期间「耗时」会用本地计时器实时跳动，结束时固化成最终值。
   -->
@@ -9,7 +9,7 @@
       v-for="(item, i) in rendered"
       :key="i"
       class="acu-meta-item"
-      :class="`is-${item.key}`"
+      :class="[`is-${item.key}`, { 'is-hover-only': isHoverOnly(item.key) }]"
       :title="item.title || undefined"
     >{{ item.value }}</span>
   </div>
@@ -125,7 +125,23 @@ const tokensTitle = computed(() => {
   return parts.join(' · ')
 })
 
-const timeText = computed(() => (startedAt.value ? formatClock(startedAt.value) : ''))
+/**
+ * 时间项 = **对话结束的时刻**（assistant 这一轮答完 / 用户消息落定的那一下）。
+ *
+ * finishedAt 优先；历史会话没记下来的（老数据没有 turnTimings）退回 createdAt。
+ * 仍在生成的这一轮还没有结束时刻 —— 此时不显示，免得把开始时间当结束时间摆出来。
+ */
+const timeText = computed(() => {
+  const end = props.message.finishedAt
+  if (typeof end === 'number' && end > 0) return formatClock(end)
+  if (isRunning.value) return ''
+  return startedAt.value ? formatClock(startedAt.value) : ''
+})
+
+/** 该项是否属于「只在悬停消息时显示」（见 MessageMetaConfig.hoverItems） */
+function isHoverOnly(key: string): boolean {
+  return (props.config.hoverItems ?? []).includes(key as MessageMetaItem)
+}
 
 function buildItem(key: MessageMetaItem): RenderedItem | null {
   switch (key) {
@@ -138,7 +154,7 @@ function buildItem(key: MessageMetaItem): RenderedItem | null {
     case 'tokens':
       return tokensText.value ? { key, value: tokensText.value, title: tokensTitle.value } : null
     case 'time':
-      return timeText.value ? { key, value: timeText.value, title: '发送时间' } : null
+      return timeText.value ? { key, value: timeText.value, title: '对话结束时间' } : null
     default:
       return null
   }

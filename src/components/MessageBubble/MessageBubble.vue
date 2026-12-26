@@ -470,10 +470,18 @@ const showRetryAction = computed(() => {
     transition: opacity var(--acu-duration-fast) var(--acu-easing);
   }
 
+  // 单独标了 hoverItems 的项（典型是 time）：整行 visibility 是 always 时也只在悬停时出现
+  .acu-bubble-row :deep(.acu-meta-item.is-hover-only) {
+    opacity: 0;
+    transition: opacity var(--acu-duration-fast) var(--acu-easing);
+  }
+
   .acu-bubble-row:hover :deep(.acu-message-actions),
   .acu-bubble-row:focus-within :deep(.acu-message-actions),
   .acu-bubble-row.is-meta-hover:hover :deep(.acu-message-meta),
-  .acu-bubble-row.is-meta-hover:focus-within :deep(.acu-message-meta) {
+  .acu-bubble-row.is-meta-hover:focus-within :deep(.acu-message-meta),
+  .acu-bubble-row:hover :deep(.acu-meta-item.is-hover-only),
+  .acu-bubble-row:focus-within :deep(.acu-meta-item.is-hover-only) {
     opacity: 1;
   }
 }
