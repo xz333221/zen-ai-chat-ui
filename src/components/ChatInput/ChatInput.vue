@@ -906,6 +906,26 @@ defineExpose({
       autoResize()
       textareaRef.value?.focus()
     })
+  },
+  /**
+   * 读当前草稿（正文 + 待发附件）。
+   *
+   * 草稿是**会话级**的：宿主切换会话时用它把这条会话正在打的字收起来，
+   * 切回来再 setDraft 还原 —— 否则输入框是共用的一个实例，A 会话打的字会跟着
+   * 跑到 B 会话的输入框里。
+   */
+  getDraft: (): { text: string; files: SelectedFile[] } => ({
+    text: draft.value,
+    files: [...pendingFiles.value]
+  }),
+  /**
+   * 用给定内容**整体替换**输入框（与 fillDraft 的「追加」相对）。
+   * 传空即清空 —— 切到没有草稿的会话时用。
+   */
+  setDraft: (text: string, files: SelectedFile[] = []) => {
+    draft.value = String(text || '')
+    pendingFiles.value = [...files]
+    nextTick(autoResize)
   }
 })
 </script>

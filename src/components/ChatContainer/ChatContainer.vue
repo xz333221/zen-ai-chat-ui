@@ -499,7 +499,14 @@ defineExpose({
    * 宿主处理「编辑排队消息」时拿到完整附件后调它；`showInput=false` 时是空操作，
    * 那种场景宿主自己持有 ChatInput 实例（用 ChatInput 暴露的同名方法）。
    */
-  fillDraft: (text: string, files: SelectedFile[] = []) => inputRef.value?.fillDraft(text, files)
+  fillDraft: (text: string, files: SelectedFile[] = []) => inputRef.value?.fillDraft(text, files),
+  /**
+   * 读 / 写内置输入框的草稿（会话级草稿用，见 ChatInput 的 getDraft）。
+   * `showInput=false` 时输入框不在容器里，读到的永远是空草稿、写是空操作 ——
+   * 那种场景宿主自己持有 ChatInput 实例，调它暴露的同名方法。
+   */
+  getDraft: () => inputRef.value?.getDraft() ?? { text: '', files: [] as SelectedFile[] },
+  setDraft: (text: string, files: SelectedFile[] = []) => inputRef.value?.setDraft(text, files)
 })
 </script>
 
