@@ -56,7 +56,11 @@
     <!--
       调用列表：折叠时只保留最新一个（计划块与问答留档另算，见下）
     -->
-    <div class="acu-toolgroup-list">
+    <div
+      class="acu-toolgroup-list"
+      :class="{ 'is-scrollable': listScrollable }"
+      :style="listStyle"
+    >
       <ToolCallBlock
         v-for="tc in visibleCalls"
         :key="tc.id"
@@ -150,6 +154,22 @@ function toggle() {
   expanded.value = !expanded.value
 }
 
+/**
+ * 展开态是否给列表套高度上限。
+ *
+ * 长任务一展开就是几十行（79 个调用那种），全量摊开会把整条消息撑到几千像素，
+ * 后面的正文被挤出屏幕 —— 所以和思考块一样：限高 + 组内滚动。
+ * 折叠态只有一行，不需要上限；未分组的普通列表也不管（它本来就不是"展开"出来的）。
+ */
+const listScrollable = computed(() => grouped.value && expanded.value)
+
+// 高度上限走 CSS 变量，宿主可用 config.maxHeight 覆盖
+const listStyle = computed(() =>
+  props.config?.maxHeight
+    ? ({ '--acu-toolgroup-max-height': `${props.config.maxHeight}px` } as Record<string, string>)
+    : undefined
+)
+
 /** 折叠态钉住的那份计划（最新的那个计划调用）；展开态不钉，全量按序渲染 */
 const pinnedPlan = computed<ToolCall | null>(() => {
   if (!grouped.value || expanded.value) return null
@@ -230,6 +250,16 @@ const headerLabel = computed(() => {
 <style lang="scss" scoped>
 .acu-toolgroup {
   margin: var(--acu-space-1) 0;
+}
+
+// 展开态：几十次工具调用全量渲染时在组内滚动，别把消息气泡撑爆。
+// 折叠态（只渲染最新一行）不套上限。
+.acu-toolgroup-list.is-scrollable {
+  max-height: var(--acu-toolgroup-max-height, 420px);
+  overflow-y: auto;
+  // 滚到底后不要把外层消息列表一起带着滚
+  overscroll-behavior: contain;
+  @include acu-scrollbar(6px);
 }
 
 .acu-toolgroup-plan {

@@ -244,6 +244,12 @@ export interface ToolCallsConfig {
    * @default false
    */
   defaultExpanded?: boolean
+  /**
+   * 展开态列表的最大高度（px），超出后在组内滚动。
+   * 几十个工具调用全量铺开会把消息气泡撑得很长，和思考块同理给个上限。
+   * @default 420
+   */
+  maxHeight?: number
 }
 
 /**
