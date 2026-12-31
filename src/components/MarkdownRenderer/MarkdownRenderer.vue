@@ -38,6 +38,7 @@ import {
   toggleMermaidSource
 } from '@/composables/useMermaid'
 import MermaidPreview from '@/components/MermaidPreview/MermaidPreview.vue'
+import { enhanceTables, type TableWidthStore } from '@/utils/tableResize'
 
 defineOptions({ inheritAttrs: false })
 
@@ -103,9 +104,15 @@ function flushRender() {
   // streaming 传下去：正在写、还没闭合的那个代码块按纯文本渲染（见 useMarkdown 的
   // RenderOptions）—— 它每帧都在变，高亮它等于每帧白跑一次 shiki
   html.value = render(props.source, { streaming: props.streaming })
-  // v-html 的内容要等本次 patch 完才进 DOM，nextTick 之后再去找图表块
-  nextTick(() => scheduleHydrate())
+  // v-html 的内容要等本次 patch 完才进 DOM，nextTick 之后再去找图表块 / 给表格挂列宽拖拽
+  nextTick(() => {
+    scheduleHydrate()
+    enhanceTables(root.value, tableWidthStore)
+  })
 }
+
+// 用户拖过的表格列宽（按「表格序号 + 表头」记），v-html 整段重渲染后靠它贴回去
+const tableWidthStore: TableWidthStore = new Map()
 
 function scheduleRender() {
   // 非流式（历史消息 / 流刚结束）：立即渲染，最终态不能被节流拖住。
@@ -401,6 +408,16 @@ function onCodeCopyClick(target: HTMLElement) {
   // shrink-to-fit，表格只占内容列一半宽，与上下段落左边缘对不齐（实测 Chrome 153）。
   // 所以保持 display:table + width:100%，靠单元格 overflow-wrap:anywhere 让长 token
   // 自己换行 —— 表格因此永远不会顶破内容列，也就不需要横向滚动。
+  // 外面套一层横向滚动容器（由 tableResize 在 DOM 落地后补上）：不拖列宽时表格仍
+  // width:100% 铺满，视觉与原来一致；拖宽超出容器后可以横向滚动，不会顶破内容列
+  .acu-table-wrap {
+    margin: 0 0 var(--acu-space-3);
+    overflow-x: auto;
+    @include acu-scrollbar(6px);
+    > table {
+      margin: 0;
+    }
+  }
   table {
     width: 100%;
     margin: 0 0 var(--acu-space-3);
@@ -422,6 +439,38 @@ function onCodeCopyClick(target: HTMLElement) {
     background: var(--acu-surface);
     font-weight: 600;
     border-bottom-color: var(--acu-border-strong);
+    // 列宽拖拽把手的定位基准
+    position: relative;
+  }
+  // 表头右缘的拖拽把手（tableResize.ts 插进来的 span）
+  .acu-col-resize {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 9px;
+    height: 100%;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+    z-index: 2;
+    &::after {
+      content: '';
+      position: absolute;
+      top: 18%;
+      bottom: 18%;
+      right: 0;
+      width: 2px;
+      background: transparent;
+      transition: background-color var(--acu-duration-fast) var(--acu-easing);
+    }
+    &:hover::after,
+    &.is-active::after {
+      background: var(--acu-primary);
+    }
+  }
+  table.is-resizing {
+    user-select: none;
+    cursor: col-resize;
   }
   tbody tr:last-child td {
     border-bottom: none;
@@ -717,5 +766,11 @@ function onCodeCopyClick(target: HTMLElement) {
   .acu-mermaid[data-view='source'] .acu-mermaid-zoom {
     display: none;
   }
+}
+
+// 拖列宽期间：整页光标保持 col-resize、禁掉文本选中（拖出把手后光标与选区别乱跑）
+body.acu-col-resizing {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 </style>
