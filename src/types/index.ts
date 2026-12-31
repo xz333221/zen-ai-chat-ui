@@ -222,6 +222,7 @@ export type MessageTimelineSegment =
   | { kind: 'reasoning'; text: string }
   | { kind: 'content'; text: string }
   | { kind: 'tools'; toolCalls: ToolCall[] }
+  | { kind: 'summary'; text: string; createdAt?: number }
 
 /**
  * 工具调用展示配置。
@@ -250,6 +251,33 @@ export interface ToolCallsConfig {
    * @default 420
    */
   maxHeight?: number
+}
+
+/**
+ * 阶段摘要条目（长程执行过程中由模型阶段性汇报的进展）。
+ */
+export interface SummaryItem {
+  /** 摘要正文（Markdown） */
+  text: string
+  /** 产生时间戳（可选） */
+  createdAt?: number
+}
+
+/** 阶段摘要文案覆盖（多语言宿主用） */
+export interface SummaryLabels {
+  /** 标题，默认「阶段摘要」 */
+  title?: string
+  /** 折叠区文案，参数为折叠的条数；默认 (n) => `此前 ${n} 条摘要` */
+  formatEarlier?: (count: number) => string
+  /** 展开此前摘要的提示，默认「展开此前摘要」 */
+  expand?: string
+  /** 收起此前摘要的提示，默认「收起此前摘要」 */
+  collapse?: string
+}
+
+/** 阶段摘要展示配置 */
+export interface SummaryConfig {
+  labels?: SummaryLabels
 }
 
 /**
@@ -534,6 +562,12 @@ export interface ChatMessage {
    * 没有值时走原来的合并布局。
    */
   timeline?: MessageTimelineSegment[]
+  /**
+   * 阶段摘要列表（按产生顺序排列，最后一条最新）。
+   * 合并模式下渲染在工具调用下方、正式回答上方；
+   * 分段模式下也可直接产出 kind 为 'summary' 的 timeline 片段。
+   */
+  summaries?: SummaryItem[]
   /** 创建时间戳 */
   createdAt?: number
   /**

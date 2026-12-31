@@ -41,6 +41,8 @@
         :file-changes-labels="fileChangesLabels"
         :file-changes-position="fileChangesPosition"
         :file-changes-open-mode="fileChangesOpenMode"
+        :file-changes-default-collapsed="fileChangesDefaultCollapsed"
+        :summary-config="summaryConfig"
         @retry="(m) => $emit('retry', m)"
         @followup-select="onFollowupSelect"
       />
@@ -115,6 +117,7 @@ import type {
   FileChangePosition,
   FileChangeOpenMode,
   ThinkingConfig,
+  SummaryConfig,
   MessageActionsConfig,
   MessageMetaConfig,
   MessageRailConfig,
@@ -327,11 +330,18 @@ const props = withDefaults(
      */
     fileChangesOpenMode?: FileChangeOpenMode
     /**
+     * 文件改动清单初始是否收起。传 false 可恢复为默认展开。
+     * @default true
+     */
+    fileChangesDefaultCollapsed?: boolean
+    /**
      * 思考块展示配置。
      * 默认给思考正文加 320px 高度上限、超出后内部滚动（长思考不会把气泡撑得极高），
      * 并在流式输出时自动贴底跟随。传 `{ scrollable: false }` 可恢复为全部铺开。
      */
     thinkingConfig?: ThinkingConfig
+    /** 阶段摘要展示配置（标题与折叠文案覆盖） */
+    summaryConfig?: SummaryConfig
     /**
      * 气泡下方操作栏配置。
      * 默认 user / assistant 气泡下方都有「复制」，最后一条 assistant 额外有「重新生成」。
@@ -404,7 +414,9 @@ const props = withDefaults(
     fileChangesLabels: undefined,
     fileChangesPosition: 'message',
     fileChangesOpenMode: 'drawer',
+    fileChangesDefaultCollapsed: true,
     thinkingConfig: undefined,
+    summaryConfig: undefined,
     actionsConfig: undefined,
     messageMetaConfig: undefined,
     messageRailConfig: undefined,

@@ -10,6 +10,7 @@ export { default as ChatContainer } from './components/ChatContainer/ChatContain
 export { default as MessageList } from './components/MessageList/MessageList.vue'
 export { default as MessageBubble } from './components/MessageBubble/MessageBubble.vue'
 export { default as ThinkingBlock } from './components/ThinkingBlock/ThinkingBlock.vue'
+export { default as SummaryBlock } from './components/SummaryBlock/SummaryBlock.vue'
 export { default as ToolCallBlock } from './components/ToolCallBlock/ToolCallBlock.vue'
 export { default as ToolCallGroup } from './components/ToolCallGroup/ToolCallGroup.vue'
 export { default as PlanBlock } from './components/PlanBlock/PlanBlock.vue'
@@ -147,6 +148,9 @@ export type {
   PlanConfig,
   PlanLabels,
   ThinkingConfig,
+  SummaryItem,
+  SummaryLabels,
+  SummaryConfig,
   MessageActionsConfig,
   TokenUsage,
   MessageStats,

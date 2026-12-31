@@ -82,6 +82,14 @@
               />
             </div>
 
+            <!-- 阶段摘要（按发生顺序出现在时间线里） -->
+            <div v-else-if="seg.kind === 'summary'" class="acu-bubble-summary">
+              <SummaryBlock
+                :items="[{ text: seg.text, createdAt: seg.createdAt }]"
+                :config="summaryConfig"
+              />
+            </div>
+
             <!-- 正文 -->
             <div v-else class="acu-bubble-content">
               <MarkdownRenderer :source="seg.text" :streaming="isTimelineContentStreaming(idx)" />
@@ -117,6 +125,14 @@
             />
           </div>
 
+          <!-- 阶段摘要（仅 assistant）：工具调用下方、正式回答上方 -->
+          <SummaryBlock
+            v-if="message.role === 'assistant' && message.summaries && message.summaries.length"
+            class="acu-bubble-summary"
+            :items="message.summaries"
+            :config="summaryConfig"
+          />
+
           <!-- 正文 -->
           <div v-if="renderedContent" class="acu-bubble-content">
             <MarkdownRenderer :source="renderedContent" :streaming="isStreamingContent" />
@@ -128,7 +144,7 @@
           </div>
 
           <!-- pending：等待响应 -->
-          <div v-else-if="message.role === 'assistant' && message.status === 'pending'" class="acu-pending">
+          <div v-if="!renderedContent && message.role === 'assistant' && message.status === 'pending'" class="acu-pending">
             <span class="acu-typing-dots" aria-label="正在思考">
               <span></span><span></span><span></span>
             </span>
@@ -156,6 +172,7 @@
           :changes="fileChanges"
           :labels="fileChangesLabels"
           :open-mode="fileChangesOpenMode"
+          :default-collapsed="fileChangesDefaultCollapsed"
         />
       </div>
 
@@ -207,6 +224,7 @@ import type {
   ToolCallsConfig,
   PlanConfig,
   ThinkingConfig,
+  SummaryConfig,
   MessageActionsConfig,
   MessageMetaConfig
 } from '@/types'
@@ -214,6 +232,7 @@ import { formatFileSize, isImageType } from '@/utils/format'
 import { collectFileChanges } from '@/utils/fileChange'
 import MarkdownRenderer from '@/components/MarkdownRenderer/MarkdownRenderer.vue'
 import ThinkingBlock from '@/components/ThinkingBlock/ThinkingBlock.vue'
+import SummaryBlock from '@/components/SummaryBlock/SummaryBlock.vue'
 import ToolCallGroup from '@/components/ToolCallGroup/ToolCallGroup.vue'
 import FileChangeList from '@/components/FileChangeList/FileChangeList.vue'
 import MessageActions from '@/components/MessageActions/MessageActions.vue'
@@ -249,8 +268,15 @@ const props = withDefaults(
      * @default 'drawer'
      */
     fileChangesOpenMode?: FileChangeOpenMode
-    /** 思考块展示配置（高度上限 / 内部滚动 / 流式跟随） */
+    /**
+     * 文件改动清单初始是否收起（仅初始读取，之后由用户点击控制）
+     * @default true
+     */
+    fileChangesDefaultCollapsed?: boolean
+    /** 思考块展示（高度上限 / 内部滚动 / 流式跟随） */
     thinkingConfig?: ThinkingConfig
+    /** 阶段摘要展示配置（文案覆盖） */
+    summaryConfig?: SummaryConfig
     /** 气泡下方操作栏配置（复制 / 重新生成） */
     actionsConfig?: MessageActionsConfig
     /** 元信息行配置（耗时 / token 用量 / 时间） */
@@ -269,7 +295,9 @@ const props = withDefaults(
     fileChangesLabels: undefined,
     showFileChanges: true,
     fileChangesOpenMode: 'drawer',
+    fileChangesDefaultCollapsed: true,
     thinkingConfig: undefined,
+    summaryConfig: undefined,
     actionsConfig: undefined,
     messageMetaConfig: undefined,
     isLastAssistant: false

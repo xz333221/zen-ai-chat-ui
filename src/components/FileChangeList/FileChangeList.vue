@@ -126,13 +126,13 @@ const props = withDefaults(
     /**
      * 初始是否收起文件清单（标题行常显，点一下展开）。
      *
-     * 默认展开：改了两个文件时没必要多一次点击；清单本身有 320px 上限，
-     * 八十个文件也不会把对话流撑爆。长清单想一进来就干净，传 `true`。
-     * @default false
+     * 默认收起：保留「几个文件 / +多少 −多少」概览，不把逐文件清单铺在对话流里；
+     * 用户点开由本地状态接管，后续流式更新不会把它弹回去。
+     * @default true
      */
     defaultCollapsed?: boolean
   }>(),
-  { labels: undefined, openMode: 'drawer', defaultCollapsed: false }
+  { labels: undefined, openMode: 'drawer', defaultCollapsed: true }
 )
 
 const text = computed(() => ({

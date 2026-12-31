@@ -42,6 +42,11 @@ import { enhanceTables, type TableWidthStore } from '@/utils/tableResize'
 
 defineOptions({ inheritAttrs: false })
 
+const emit = defineEmits<{
+  /** html 已写入并完成一轮 DOM patch（宿主可在此时做贴底滚动，避免读到旧高度） */
+  (e: 'rendered'): void
+}>()
+
 const props = withDefaults(
   defineProps<{
     /** Markdown 源文本 */
@@ -108,6 +113,7 @@ function flushRender() {
   nextTick(() => {
     scheduleHydrate()
     enhanceTables(root.value, tableWidthStore)
+    emit('rendered')
   })
 }
 

@@ -179,6 +179,7 @@
 .acu-thinking-body.is-scrollable {
   max-height: var(--acu-thinking-max-height, 320px);
   overflow-y: auto;
+  overflow-anchor: none;
   // 滚到底后不要继续把外层消息列表带着滚（滚动链）
   overscroll-behavior: contain;
   @include acu-scrollbar(6px);

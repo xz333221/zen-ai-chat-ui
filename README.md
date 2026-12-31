@@ -650,6 +650,8 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 | `fileChangesPosition` | `'message' \| 'session'` | `'message'` | 文件改动清单挂在哪：每条回复末尾各一份 / 整段会话汇总（详见下方） |
 | `fileChangesOpenMode` | `'drawer' \| 'inline'`   | `'drawer'`  | 点开文件时 diff 放在右侧抽屉 / 就地展开（详见下方） |
 | `thinkingConfig`    | `ThinkingConfig`           | -          | 思考块展示配置（详见下方） |
+| `summaryConfig`     | `SummaryConfig`            | -          | 阶段摘要展示配置（`labels.title` / `formatEarlier` / `expand` / `collapse`，详见下方） |
+| `fileChangesDefaultCollapsed` | `boolean` | `true` | 文件改动清单初始是否收起（之后由用户点击控制） |
 | `actionsConfig`     | `MessageActionsConfig`     | -          | 气泡下方操作栏配置（详见下方） |
 | `messageMetaConfig` | `MessageMetaConfig`        | -          | 耗时 / token 元信息行配置（详见下方） |
 | `messageRailConfig` | `MessageRailConfig`        | -          | 侧边消息条配置（详见下方） |
@@ -674,7 +676,7 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 
 ### 其他可独立使用的组件
 
-`MessageList`、`MessageBubble`、`ThinkingBlock`、`ToolCallBlock`、`ToolCallGroup`、`PlanBlock`、`FileChangeList`、`FileChangeDrawer`、`FileChangeDiff`、`MessageActions`、`MessageMeta`、`MessageRail`、`WelcomeScreen`、`ChatInput`、`AskUserPanel`、`ConversationList`、`MarkdownRenderer`、`FollowupSuggestions`、`ImagePreview` 均已导出，可单独使用。
+`MessageList`、`MessageBubble`、`ThinkingBlock`、`SummaryBlock`、`ToolCallBlock`、`ToolCallGroup`、`PlanBlock`、`FileChangeList`、`FileChangeDrawer`、`FileChangeDiff`、`MessageActions`、`MessageMeta`、`MessageRail`、`WelcomeScreen`、`ChatInput`、`AskUserPanel`、`ConversationList`、`MarkdownRenderer`、`FollowupSuggestions`、`ImagePreview` 均已导出，可单独使用。
 
 单独用时记得给它们套一层 `.acu-root`：盒模型重置（`box-sizing: border-box`）和主题令牌都挂在这个类下面，库靠它做到「组件内样式自洽、不污染宿主」。少了这层，`div` 类的根节点会退回 `content-box`（`width: 100%` + padding 就横着溢出），深色主题也不会生效。
 
@@ -958,6 +960,36 @@ assistant.toolCalls.push({
 <ChatContainer :messages="messages" :plan-config="{ defaultCollapsed: true }" />
 ```
 
+## 阶段摘要（SummaryBlock / `summaries`）
+
+长程任务（多轮工具调用、跨文件改动、构建部署）跑几分钟时，用户不用等到任务结束才第一次知道进展。
+宿主可以把模型阶段性汇报的摘要放进 `ChatMessage.summaries`（`SummaryItem[]`，按产生顺序排列，最后一条最新）：
+
+- **位置**：合并模式下渲染在**工具调用下方、正式回答上方**——任务还在跑时它就在气泡最底部，最新进展不用往上翻；分段（`timeline`）模式下也可直接插入 `{ kind: 'summary', text }` 片段。
+- **最新一条直接展示，更早的默认折叠**：最新一条摘要始终可见；当有超过 1 条摘要时，上方出现 `此前 N 条摘要` 折叠行（默认收起），点开可回看全部历史摘要。
+- **自动滚动联动**：摘要渲染使用与正文一致的节流 Markdown 渲染，思考块和外层消息列表都会在 DOM 实际 patch 完成、内容高度变化后补一次贴底（仍尊重用户上滚后不被拽回、`followStream` / `scrollable` 配置）。
+- **文案可配**：`summaryConfig.labels` 支持 `title`（默认 `阶段摘要`）、`formatEarlier(count)`（默认 `此前 ${n} 条摘要`）、`expand`、`collapse`，方便宿主接 i18n。
+
+```vue
+<ChatContainer
+  :messages="[
+    {
+      id: '1',
+      role: 'assistant',
+      content: '全部完成，测试通过。',
+      status: 'done',
+      summaries: [
+        { text: '已完成方案设计与模块拆分。' },
+        { text: '已完成核心代码修改，正在跑测试。' }
+      ]
+    }
+  ]"
+  :summary-config="{ labels: { title: '阶段摘要' } }"
+/>
+```
+
+也可以单独使用 `<SummaryBlock :items="items" />`。
+
 ## 文件改动（FileChangeList）
 
 对话里最要紧的一件事是「它到底改了哪些文件」。工具调用是过程，这条清单是结果，
@@ -969,7 +1001,7 @@ assistant.toolCalls.push({
   src/cli/paste.js                                 +6 -1  ›
 ```
 
-- **标题行可折叠**：收起后仍显示「几个文件 / +多少 −多少」，逐文件的行让出来；展开时清单最高 320px，内部滚动 —— 一轮改了八十个文件也不会把对话顶出屏幕。
+- **默认收起，标题行可展开**：默认只显示标题行的「几个文件 / +多少 −多少」，点开看逐文件清单（`fileChangesDefaultCollapsed="false"` 可恢复默认展开；单独用 `<FileChangeList>` 对应 `defaultCollapsed`）。展开后用户的手动选择由组件本地接管，后续流式更新不会把它弹回。展开时清单最高 320px，内部滚动 —— 一轮改了八十个文件也不会把对话顶出屏幕。
 - **点一行开右侧抽屉**：清单只回答「改了哪些」，diff 放在右侧抽屉里看（行号 + 增删底色 +
   Shiki 语法高亮），不把几十份 diff 铺进对话流。抽屉支持 Esc / 点遮罩关闭，打开时锁背景滚动。
 - **位置与打开方式可配**：`fileChangesPosition="session"` 改为整段会话汇总到末尾（同一路径跨轮合并），

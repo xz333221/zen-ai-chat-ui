@@ -7,7 +7,7 @@
   -->
   <div ref="wrapRef" class="acu-message-list-wrap">
     <div ref="scrollRef" class="acu-message-list" @scroll="handleScroll">
-      <div class="acu-message-list-inner">
+      <div ref="innerRef" class="acu-message-list-inner">
         <template v-for="msg in messages" :key="msg.id">
           <MessageBubble
             :message="msg"
@@ -21,7 +21,9 @@
             :file-changes-labels="fileChangesLabels"
             :show-file-changes="fileChangesPosition !== 'session'"
             :file-changes-open-mode="fileChangesOpenMode"
+            :file-changes-default-collapsed="fileChangesDefaultCollapsed"
             :thinking-config="thinkingConfig"
+            :summary-config="summaryConfig"
             :actions-config="actionsConfig"
             :message-meta-config="messageMetaConfig"
             :is-last-assistant="msg.id === lastAssistantId"
@@ -48,6 +50,7 @@
           :changes="sessionFileChanges"
           :labels="fileChangesLabels"
           :open-mode="fileChangesOpenMode"
+          :default-collapsed="fileChangesDefaultCollapsed"
         />
       </div>
 
@@ -95,6 +98,7 @@ import type {
   ToolCallsConfig,
   PlanConfig,
   ThinkingConfig,
+  SummaryConfig,
   MessageActionsConfig,
   MessageMetaConfig,
   MessageRailConfig
@@ -139,8 +143,15 @@ const props = withDefaults(
      * @default 'drawer'
      */
     fileChangesOpenMode?: FileChangeOpenMode
+    /**
+     * 文件改动清单初始是否收起
+     * @default true
+     */
+    fileChangesDefaultCollapsed?: boolean
     /** 思考块展示配置（默认正文超高后内部滚动） */
     thinkingConfig?: ThinkingConfig
+    /** 阶段摘要展示配置（文案覆盖） */
+    summaryConfig?: SummaryConfig
     /** 气泡下方操作栏配置（复制 / 重新生成） */
     actionsConfig?: MessageActionsConfig
     /** 元信息行配置（耗时 / token 用量 / 时间） */
@@ -160,7 +171,9 @@ const props = withDefaults(
     fileChangesLabels: undefined,
     fileChangesPosition: 'message',
     fileChangesOpenMode: 'drawer',
+    fileChangesDefaultCollapsed: true,
     thinkingConfig: undefined,
+    summaryConfig: undefined,
     actionsConfig: undefined,
     messageMetaConfig: undefined,
     messageRailConfig: undefined
@@ -356,6 +369,7 @@ watch(
 
 // —— 滚动逻辑 —— //
 const scrollRef = ref<HTMLElement | null>(null)
+const innerRef = ref<HTMLElement | null>(null)
 const atBottom = ref(true)
 const THRESHOLD = 80
 
@@ -469,9 +483,13 @@ onMounted(() => {
   nextTick(() => measureRailLane())
 })
 
+let contentRO: ResizeObserver | null = null
+
 onBeforeUnmount(() => {
   railRO?.disconnect()
   railRO = null
+  contentRO?.disconnect()
+  contentRO = null
   if (autoScrollRaf) cancelAnimationFrame(autoScrollRaf)
   if (activeRaf) cancelAnimationFrame(activeRaf)
   // 条没了车道也得撤，不然 footer 的让位会残留
@@ -538,11 +556,21 @@ function onRailSelect(msg: ChatMessage) {
   el.scrollTo({ top: Math.max(0, row.offsetTop - 16), behavior: 'smooth' })
 }
 
+let lastAssignedTop: number | null = null
+
 function handleScroll() {
   const el = scrollRef.value
   if (!el) return
   const distance = el.scrollHeight - el.scrollTop - el.clientHeight
-  atBottom.value = distance < THRESHOLD
+  if (distance < THRESHOLD) {
+    atBottom.value = true
+  } else if (lastAssignedTop === null || Math.abs(el.scrollTop - lastAssignedTop) > 1) {
+    // scrollTop 真的离开了上次写入的位置，才是用户主动滚走了；
+    // 否则只是内容长高后迟到的旧 scroll 事件，维持原来的贴底跟随状态。
+    atBottom.value = false
+  } else if (atBottom.value) {
+    pinToBottomNow()
+  }
   if (railEnabled.value) scheduleActiveId()
 }
 
@@ -550,6 +578,7 @@ function scrollToBottom(smooth = false) {
   const el = scrollRef.value
   if (!el) return
   el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+  lastAssignedTop = smooth ? null : el.scrollTop
   atBottom.value = true
 }
 
@@ -573,7 +602,17 @@ function contentSignature(): string {
   if (!last) return ''
   // 工具调用数量也算进来：会话末尾的改动清单会在第一个写文件调用后突然出现，
   // 不跟着滚的话它会被挤在视口下面，用户以为「没生效」
-  return `${props.messages.length}:${last.id}:${last.content.length}:${last.reasoning?.length ?? 0}:${last.toolCalls?.length ?? 0}`
+  const ss = last.summaries || []
+  const lastS = ss.length ? ss[ss.length - 1] : undefined
+  const summarySig = `${ss.length}:${lastS ? lastS.text.length : 0}`
+  return `${props.messages.length}:${last.id}:${last.content.length}:${last.reasoning?.length ?? 0}:${last.toolCalls?.length ?? 0}:${summarySig}`
+}
+
+function pinToBottomNow() {
+  const el = scrollRef.value
+  if (!el || !atBottom.value) return
+  el.scrollTop = el.scrollHeight
+  lastAssignedTop = el.scrollTop
 }
 
 watch(contentSignature, scheduleAutoScroll)
@@ -601,6 +640,12 @@ watch(railEnabled, (on) => {
 onMounted(() => {
   scrollToBottom(false)
   nextTick(() => computeActiveId())
+  // Markdown 50ms 节流渲染、mermaid / 表格异步增高、思考块展开等都会改变内容高度，
+  // 仅 watch 字符串长度会在旧 DOM 高度上提前滚完。观察真实内容尺寸，贴底状态下跟着补滚。
+  if (typeof ResizeObserver !== 'undefined' && innerRef.value) {
+    contentRO = new ResizeObserver(() => pinToBottomNow())
+    contentRO.observe(innerRef.value)
+  }
 })
 
 defineExpose({ scrollToBottom })
@@ -635,6 +680,8 @@ defineExpose({ scrollToBottom })
   @include acu-scrollbar;
 
   scroll-behavior: auto;
+  // 自己管理贴底跟随，关掉浏览器 scroll anchoring，防止内容长高时浏览器先替我们改了 scrollTop
+  overflow-anchor: none;
 }
 
 .acu-message-list-inner {

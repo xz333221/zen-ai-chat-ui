@@ -54,6 +54,7 @@
     "preview": "vite preview",
     "type-check": "vue-tsc --noEmit",
     "verify:plan": "node scripts/verify-plan-parse.mjs",
+    "verify:summary": "node scripts/verify-summary.mjs",
     "verify:file-change": "node scripts/verify-file-change.mjs",
     "verify:diff": "node scripts/verify-diff.mjs",
     "verify:ansi": "node scripts/verify-ansi.mjs",

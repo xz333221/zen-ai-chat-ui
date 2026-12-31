@@ -80,8 +80,10 @@
         @mouseenter="onBodyEnter"
         @mouseleave="onBodyLeave"
       >
-        <MarkdownRenderer :source="content" :streaming="!!streaming" />
-        <span v-if="streaming && content" class="acu-cursor" aria-hidden="true"></span>
+        <div ref="innerRef" class="acu-thinking-inner">
+          <MarkdownRenderer :source="content" :streaming="!!streaming" @rendered="onMarkdownRendered" />
+          <span v-if="streaming && content" class="acu-cursor" aria-hidden="true"></span>
+        </div>
       </div>
     </transition>
   </div>
@@ -218,6 +220,7 @@ const expanded = ref(
 )
 
 const bodyRef = ref<HTMLElement | null>(null)
+const innerRef = ref<HTMLElement | null>(null)
 
 /** 是否还贴着底部。用户手动上滚后置 false，滚回底部自动恢复 */
 const stickToBottom = ref(true)
@@ -225,11 +228,28 @@ const stickToBottom = ref(true)
 /** 判定"贴底"的容差：留点余量，避免亚像素误差让跟随反复中断 */
 const STICK_TOLERANCE = 24
 
+/** 上一次程序写入后的实际 scrollTop，用来区分「用户滚动」与「内容长高后的迟到 scroll 事件」 */
+let lastAssignedTop: number | null = null
+
 function onScroll() {
   const el = bodyRef.value
   if (!el) return
-  stickToBottom.value =
-    el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_TOLERANCE
+  const distance = el.scrollHeight - el.scrollTop - el.clientHeight
+  if (distance <= STICK_TOLERANCE) {
+    stickToBottom.value = true
+    return
+  }
+  // 流式内容刚长高时，上一次写 scrollTop 触发的 scroll 事件可能晚于新内容布局才送达。
+  // 此时 event 里读到的 scrollTop 仍是我们上次写的值（不是用户往上滚了），不能因此关掉跟随。
+  if (lastAssignedTop === null || Math.abs(el.scrollTop - lastAssignedTop) > 1) {
+    stickToBottom.value = false
+  } else if (stickToBottomActive()) {
+    scheduleFollow()
+  }
+}
+
+function stickToBottomActive() {
+  return scrollable.value && followStream.value && stickToBottom.value && (props.streaming || finishingStream)
 }
 
 /**
@@ -241,7 +261,10 @@ async function scrollToBottom() {
   if (!scrollable.value || !followStream.value || !stickToBottom.value) return
   await nextTick()
   const el = bodyRef.value
-  if (el) el.scrollTop = el.scrollHeight
+  if (el) {
+    el.scrollTop = el.scrollHeight
+    lastAssignedTop = el.scrollTop
+  }
 }
 
 let followRaf = 0
@@ -259,26 +282,77 @@ function scheduleFollow() {
   })
 }
 
-onBeforeUnmount(() => {
-  if (followRaf) cancelAnimationFrame(followRaf)
+/**
+ * MarkdownRenderer 有 50ms 节流 + rAF 延迟，props.content 变化时 DOM 高度往往还没长出来。
+ * 流式刚结束时再保留一个短窗口，让最后一次非流式重排（补高亮 / 补最终文本）也能落到底部。
+ */
+let finishingStream = false
+let finishTimer: ReturnType<typeof setTimeout> | null = null
+let innerRO: ResizeObserver | null = null
+
+function clearFinishTimer() {
+  if (finishTimer) {
+    clearTimeout(finishTimer)
+    finishTimer = null
+  }
+}
+
+/** DOM 已 patch 完成后的立即贴底：不跨帧等待，避免浏览器首绘停在旧滚动位置 */
+function pinInnerNow() {
+  if (!stickToBottomActive()) return
+  const el = bodyRef.value
+  if (!el) return
+  el.scrollTop = el.scrollHeight
+  lastAssignedTop = el.scrollTop
+}
+
+function onMarkdownRendered() {
+  if (props.streaming || finishingStream) pinInnerNow()
+}
+
+onMounted(() => {
+  if (typeof ResizeObserver !== 'undefined' && innerRef.value) {
+    innerRO = new ResizeObserver(() => {
+      if (props.streaming) pinInnerNow()
+    })
+    innerRO.observe(innerRef.value)
+  }
 })
 
-// streaming 切换：开始流式自动展开并恢复贴底
+onBeforeUnmount(() => {
+  if (followRaf) cancelAnimationFrame(followRaf)
+  clearFinishTimer()
+  innerRO?.disconnect()
+  innerRO = null
+})
+
+// streaming 切换：开始流式自动展开并恢复贴底；结束流式补一次最终贴底窗口
 watch(
   () => props.streaming,
-  (val) => {
+  (val, oldVal) => {
     if (val) {
       expanded.value = true
       stickToBottom.value = true
+      finishingStream = false
+      clearFinishTimer()
+      scheduleFollow()
+    } else if (oldVal) {
+      finishingStream = true
+      clearFinishTimer()
+      finishTimer = setTimeout(() => {
+        finishingStream = false
+        finishTimer = null
+      }, 500)
+      scheduleFollow()
     }
   }
 )
 
-// 内容增长时跟随（仅流式中；已完成的内容不再动滚动条）
+// 内容增长时跟随（流式中及流式刚结束的最终重排窗口内；其余已完成内容不动滚动条）
 watch(
   () => props.content,
   () => {
-    if (props.streaming) scheduleFollow()
+    if (props.streaming || finishingStream) scheduleFollow()
   }
 )
 
