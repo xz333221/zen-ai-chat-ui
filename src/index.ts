@@ -169,6 +169,7 @@ export type {
   ConversationItem,
   ConversationItemIcon,
   ConversationListLabels,
+  ConversationMoreAction,
   FollowupInput,
   FollowupConfig,
   StreamChunkType,

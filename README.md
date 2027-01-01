@@ -431,6 +431,7 @@ const conversations = ref<ConversationItem[]>([
 - **紧凑模式** `compact`：更小行高与字号，适合窄面板 / 侧栏
 - **折叠默认开启** `collapsible`：工具条右端多一枚收起按钮，收起后整列只剩一条收纳条（图标 + 竖排文案，整条可点）。**列宽由宿主自己收** —— 库不知道宿主是 flex 还是 grid 在排这两列，推荐收到 36–44px（`padding` 也要跟着收，否则 40px 里只剩十几px）。状态用 `v-model:collapsed` 受控；不绑也能用（组件自己记）。不想要这枚按钮就传 `:collapsible="false"`
 - 选中项用主色软底 + 左侧 3px 竖条；操作按钮悬停或聚焦时才显形；`activeId` 变化时当前项自动滚进视野
+- **行内「更多」菜单**（hover 动作区最右端的三个点）：点开是一列动作项，库里**不预设动作语义** —— 默认只摆一项「复制会话」（key `copy`），要加功能就在 `moreActions` 里多传一项，点中后 key 原样从 `more-action` 事件回传。传空数组则不摆这枚按钮；菜单固定在按钮右缘向下弹（底边不够就翻上去），点外面 / Esc / 滚动都会收起
 - **条目图标可换** `item.icon`（`{ src?, text?, title? }`）：不传是库内默认的对话气泡；`src` 画图片（http(s)/data:/相对路径），`text` 画 emoji/文字（如飞书消息、跨机器来源的标识）；两个都空也回落默认气泡
 
 | Prop          | 类型                          | 默认值  | 说明 |
@@ -444,6 +445,7 @@ const conversations = ref<ConversationItem[]>([
 | `collapsible` | `boolean`                     | `true`  | 是否可折叠（工具条右端多一枚收起按钮） |
 | `collapsed`   | `boolean`                     | -       | 折叠态；配 `v-model:collapsed` 用，不传则组件自己记 |
 | `labels`      | `Partial<ConversationListLabels>` | -   | 文案覆盖（走 i18n 时用） |
+| `moreActions` | `ConversationMoreAction[]`    | `[{ key: 'copy', label: '复制会话' }]` | 「更多」菜单的动作项；传空数组隐藏三点按钮 |
 
 | Event               | Payload                                | 说明 |
 | ------------------- | -------------------------------------- | ---- |
@@ -451,7 +453,22 @@ const conversations = ref<ConversationItem[]>([
 | `new`               | -                                      | 点击新建 |
 | `rename`            | `(id: string, title: string)`          | 提交重命名（仅新标题非空且变化时触发） |
 | `delete`            | `(id: string, item: ConversationItem)` | 请求删除（确认弹窗由消费方负责） |
+| `more-action`       | `(key: string, id: string, item: ConversationItem)` | 「更多」菜单点了某项（`key` 即 `moreActions` 里那一项的 `key`） |
 | `update:collapsed`  | `(value: boolean)`                     | 折叠态变化（收起按钮 / 收纳条都会抛） |
+
+「更多」菜单怎么接（要加别的动作就往数组里加一项）：
+
+```vue
+<ConversationList
+  :items="conversations"
+  :more-actions="[
+    { key: 'copy', label: '复制会话' },
+    { key: 'export', label: '导出 Markdown' },
+    { key: 'clear', label: '清空消息', danger: true }
+  ]"
+  @more-action="onMoreAction"
+/>
+```
 
 折叠的接线（宿主侧只有"收列宽"这一件事）：
 

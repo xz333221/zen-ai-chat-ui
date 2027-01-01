@@ -780,6 +780,21 @@ export interface ConversationItem {
   }
 }
 
+/**
+ * 会话条目的「更多」菜单里的一项动作（见 ConversationList 的 moreActions）。
+ * 库只负责渲染菜单与回传 key，动作语义由消费方决定。
+ */
+export interface ConversationMoreAction {
+  /** 动作标识：点中后原样回传到 more-action 事件 */
+  key: string
+  /** 菜单项文案 */
+  label: string
+  /** 悬停提示（不传用 label） */
+  title?: string
+  /** 危险动作（如「删除」），菜单项上色强调 */
+  danger?: boolean
+}
+
 /** 会话列表可覆盖的文案（宿主项目要走 i18n 时传自己的翻译） */
 export interface ConversationListLabels {
   /** 新建按钮 */
@@ -804,6 +819,10 @@ export interface ConversationListLabels {
   collapse: string
   /** 展开按钮 title / aria-label，也是收纳条上的竖排文字 */
   expand: string
+  /** 「更多」（三个点）按钮 title / aria-label */
+  more: string
+  /** 内置「更多」菜单项：复制会话（moreActions 不传时的默认项） */
+  copy: string
 }
 
 /**

@@ -233,7 +233,54 @@
                 <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
               </svg>
             </button>
+
+            <!-- 「更多」：三个点钉在 hover 动作区最右端。
+                 点开是行内动作菜单（复制会话等，项由 moreActions 给，默认一项「复制会话」）——
+                 以后要往里加动作只需要消费方多传一项，不用再动这里。 -->
+            <button
+              v-if="moreActions.length"
+              type="button"
+              class="acu-conv-action acu-conv-more"
+              :title="label.more"
+              :aria-label="label.more"
+              aria-haspopup="menu"
+              :aria-expanded="moreMenu && moreMenu.id === item.id ? 'true' : 'false'"
+              @click.stop="toggleMoreMenu(item.id, item, $event)"
+            >
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
+              </svg>
+            </button>
           </span>
+
+          <!--
+            「更多」菜单：position:fixed，坐标由三点按钮的 rect 现算（见 moreMenuStyle）。
+            为什么不用绝对定位贴在按钮下面：列表自己是 overflow-y:auto 的滚动容器，
+            绝对定位的下拉会被它裁掉；fixed 又留在 .acu-root 子树里，主题令牌照常命中。
+            挂在 li 下（不在 .acu-conv-actions 里）：动作区 hover 才淡入，
+            菜单若在里面会被 opacity 一起带成半透明。
+          -->
+          <div
+            v-if="moreMenu && moreMenu.id === item.id"
+            ref="menuRef"
+            class="acu-conv-menu"
+            role="menu"
+            :style="moreMenuStyle"
+            @click.stop
+          >
+            <button
+              v-for="action in moreActions"
+              :key="action.key"
+              type="button"
+              class="acu-conv-menu-item"
+              :class="{ 'is-danger': action.danger }"
+              role="menuitem"
+              :title="action.title || action.label"
+              @click="pickMoreAction(action.key)"
+            >
+              {{ action.label }}
+            </button>
+          </div>
         </template>
       </li>
     </ul>
@@ -246,8 +293,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-import type { ColorTheme, ConversationItem, ConversationListLabels } from '@/types'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { ColorTheme, ConversationItem, ConversationListLabels, ConversationMoreAction } from '@/types'
 
 const props = withDefaults(
   defineProps<{
@@ -278,6 +325,12 @@ const props = withDefaults(
     /** 文案覆盖（宿主项目要走 i18n 时传自己的翻译） */
     labels?: Partial<ConversationListLabels>
     /**
+     * 行内「更多」（三个点）菜单的动作项。
+     * 不传 = 只摆内置的一项「复制会话」（key 为 `copy`）；传空数组 = 不摆三点按钮。
+     * 点了哪一项由 `more-action` 事件回传（key 原样带回，动作语义由消费方决定）。
+     */
+    moreActions?: ConversationMoreAction[]
+    /**
      * 内置配色主题（六选一：sky / jade / lavender / amber / rose / mono）。
      *
      * 会话列表常和 ChatContainer 并排摆放、不在它的 DOM 里，单独传它即可同步主色；
@@ -296,6 +349,7 @@ const props = withDefaults(
     // 非受控模式才成立（Boolean 类型不写 default 时 Vue 会把缺失值铸成 false）
     collapsed: undefined,
     labels: undefined,
+    moreActions: undefined,
     colorTheme: undefined
   }
 )
@@ -309,6 +363,8 @@ const emit = defineEmits<{
   (e: 'rename', id: string, title: string): void
   /** 请求删除（确认弹窗由消费方负责） */
   (e: 'delete', id: string, item: ConversationItem): void
+  /** 「更多」菜单点了某项（key 即 moreActions 里那一项的 key） */
+  (e: 'more-action', key: string, id: string, item: ConversationItem): void
   /** 折叠态变化（收起按钮 / 收纳条都会抛） */
   (e: 'update:collapsed', value: boolean): void
 }>()
@@ -334,10 +390,104 @@ const DEFAULT_LABELS: ConversationListLabels = {
   delete: '删除',
   untitled: '无标题',
   collapse: '收起会话列表',
-  expand: '展开会话列表'
+  expand: '展开会话列表',
+  more: '更多',
+  copy: '复制会话'
 }
 
 const label = computed<ConversationListLabels>(() => ({ ...DEFAULT_LABELS, ...props.labels }))
+
+/** 「更多」菜单的动作项：没传就用内置的一项「复制会话」，传空数组则不摆三点按钮 */
+const moreActions = computed<ConversationMoreAction[]>(
+  () => props.moreActions ?? [{ key: 'copy', label: label.value.copy }]
+)
+
+// —— 行内「更多」菜单（三个点） ——
+interface MoreMenuAnchor {
+  top: number
+  bottom: number
+  right: number
+}
+const moreMenu = ref<{ id: string; item: ConversationItem; anchor: MoreMenuAnchor } | null>(null)
+const menuRef = ref<HTMLElement | null>(null)
+/** 菜单实测尺寸（渲染后量一次）；没量到前先用估算值，免得第一帧闪到屏幕外 */
+const menuSize = ref({ width: 0, height: 0 })
+const MENU_MIN_WIDTH = 176
+const MENU_ROW_HEIGHT = 30
+
+const moreMenuStyle = computed<Record<string, string> | undefined>(() => {
+  const m = moreMenu.value
+  if (!m) return undefined
+  const width = menuSize.value.width || MENU_MIN_WIDTH
+  const height = menuSize.value.height || moreActions.value.length * MENU_ROW_HEIGHT + 12
+  const margin = 8
+  // 默认贴按钮下沿向下弹；底下放不下（列表最后几条）就翻到按钮上方
+  let top = m.anchor.bottom + 4
+  if (top + height > window.innerHeight - margin) top = Math.max(margin, m.anchor.top - height - 4)
+  // 右缘对齐按钮右缘，再夹回视口内（窄屏 / 侧栏贴着右边缘时不至于出屏）
+  const left = Math.max(margin, Math.min(m.anchor.right - width, window.innerWidth - width - margin))
+  return { top: `${top}px`, left: `${left}px`, minWidth: `${MENU_MIN_WIDTH}px` }
+})
+
+function toggleMoreMenu(id: string, item: ConversationItem, event: MouseEvent) {
+  if (moreMenu.value?.id === id) {
+    closeMoreMenu()
+    return
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  menuSize.value = { width: MENU_MIN_WIDTH, height: 0 }
+  moreMenu.value = {
+    id,
+    item,
+    anchor: { top: rect.top, bottom: rect.bottom, right: rect.right }
+  }
+  void nextTick(() => {
+    const el = menuRef.value
+    if (el) menuSize.value = { width: el.offsetWidth, height: el.offsetHeight }
+  })
+}
+
+function closeMoreMenu() {
+  moreMenu.value = null
+}
+
+function pickMoreAction(key: string) {
+  const m = moreMenu.value
+  closeMoreMenu()
+  if (m) emit('more-action', key, m.id, m.item)
+}
+
+/**
+ * 点外面 / Esc / 滚动 / 改窗口大小一律关菜单 ——
+ * 菜单是 fixed 定位的，不关会浮在原地，跟条目脱节。
+ */
+function onMoreMenuOutside(event: PointerEvent) {
+  if (!moreMenu.value) return
+  const target = event.target as Node | null
+  if (!target) return
+  if (menuRef.value?.contains(target)) return
+  // 三点按钮自己交给 toggleMoreMenu：pointerdown 先关、click 再开，会开不出来
+  if ((target as HTMLElement).closest?.('.acu-conv-more')) return
+  closeMoreMenu()
+}
+
+function onMoreMenuKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeMoreMenu()
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onMoreMenuOutside, true)
+  document.addEventListener('keydown', onMoreMenuKeydown)
+  window.addEventListener('resize', closeMoreMenu)
+  window.addEventListener('scroll', closeMoreMenu, true)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onMoreMenuOutside, true)
+  document.removeEventListener('keydown', onMoreMenuKeydown)
+  window.removeEventListener('resize', closeMoreMenu)
+  window.removeEventListener('scroll', closeMoreMenu, true)
+})
 
 // —— 搜索过滤（在组件内做，消费方传全量列表即可） ——
 const query = ref('')
@@ -703,7 +853,7 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
 }
 
 /*
- * 操作按钮（重命名 / 删除）浮在条目右侧，**不参与布局**：
+ * 操作按钮（重命名 / 删除 / 更多）浮在条目右侧，**不参与布局**：
  * 之前是 opacity: 0 隐藏 —— 元素照样占着约 50px 宽，标题一直被压短一截
  * （「看看当前工作区的改动，逐个…」永远显示不全，看着像截断 bug）。
  * 现在常态完全不占位；hover / 聚焦时按钮淡入，同时把正文的右内边距让出来，
@@ -733,8 +883,8 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
 
 .acu-conv-item:hover .acu-conv-main,
 .acu-conv-item:focus-within .acu-conv-main {
-  /* 两个 13px 图标 + 各自的 padding + 间距 + 右侧留白 ≈ 50px，留 60px 兜住 */
-  padding-right: 60px;
+  /* 三个 13px 图标 + 各自的 padding + 间距 + 右侧留白 ≈ 74px，留 84px 兜住 */
+  padding-right: 84px;
 }
 
 .acu-conv-action {
@@ -747,6 +897,51 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
   &:hover:not(:disabled) {
     background: var(--acu-surface-2);
     color: var(--acu-text);
+  }
+}
+
+/* 「更多」菜单：不加单 border，用浮层阴影做层次（与 ChatInput 的模型下拉同一副面孔） */
+.acu-conv-menu {
+  position: fixed;
+  z-index: 2100;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: var(--acu-radius-md);
+  background: var(--acu-card-bg);
+  color: var(--acu-text);
+  box-shadow: var(--acu-shadow-lg);
+}
+
+.acu-conv-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--acu-radius-sm);
+  background: transparent;
+  color: var(--acu-text-secondary);
+  font-family: inherit;
+  font-size: var(--acu-font-size-xs);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  @include acu-focus-ring(1px);
+
+  &:hover:not(:disabled) {
+    background: var(--acu-surface-hover);
+    color: var(--acu-text);
+  }
+
+  &.is-danger {
+    color: var(--acu-error);
+
+    &:hover:not(:disabled) {
+      color: var(--acu-error);
+    }
   }
 }
 
