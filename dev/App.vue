@@ -589,7 +589,7 @@ const SCHEMA: ConfigGroup[] = [
   {
     title: '思考块',
     prop: 'thinkingConfig',
-    desc: '长思考默认加 320px 高度上限、超出内部滚动，流式时自动贴底。',
+    desc: '长思考默认加 220px 高度上限、超出内部滚动，流式时自动贴底。',
     fields: [
       { key: 'thinkScrollable', label: '超高时内部滚动', field: 'scrollable', type: 'bool', hint: '默认 true' },
       {
@@ -600,7 +600,7 @@ const SCHEMA: ConfigGroup[] = [
         min: 80,
         max: 800,
         step: 20,
-        hint: '默认 320'
+        hint: '默认 220'
       },
       { key: 'thinkFollowStream', label: '流式贴底跟随', field: 'followStream', type: 'bool', hint: '默认 true' },
       {
@@ -972,7 +972,7 @@ const DEFAULTS = {
 
   // 思考块
   thinkScrollable: true,
-  thinkMaxHeight: 320,
+  thinkMaxHeight: 220,
   thinkFollowStream: true,
   thinkScrollbar: 'hover' as 'hover' | 'always' | 'hidden',
   thinkExpanded: 'default' as 'default' | 'true' | 'false',

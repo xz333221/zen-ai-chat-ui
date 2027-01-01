@@ -177,7 +177,7 @@
 // 模型的思考过程动辄几千字，全量铺开会把气泡撑到几千像素高，
 // 正文被挤到屏幕外，用户得滚很久才看得到真正的回答。
 .acu-thinking-body.is-scrollable {
-  max-height: var(--acu-thinking-max-height, 320px);
+  max-height: var(--acu-thinking-max-height, 220px);
   overflow-y: auto;
   overflow-anchor: none;
   // 滚到底后不要继续把外层消息列表带着滚（滚动链）

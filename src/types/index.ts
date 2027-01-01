@@ -294,7 +294,7 @@ export interface ThinkingConfig {
   scrollable?: boolean
   /**
    * 正文最大高度（px）。仅在 scrollable 为 true 时生效
-   * @default 320
+   * @default 220
    */
   maxHeight?: number
   /**

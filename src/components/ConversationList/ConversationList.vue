@@ -157,7 +157,7 @@
               <img v-if="item.icon.src" :src="item.icon.src" alt="" />
               <template v-else>{{ item.icon.text }}</template>
             </span>
-            <svg v-else class="acu-conv-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+            <svg v-else class="acu-conv-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z" />
             </svg>
             <span class="acu-conv-title">{{ item.title || label.untitled }}</span>
@@ -719,10 +719,12 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
 
 .acu-conv-item + .acu-conv-item { margin-top: 3px; }
 
+/* 条目图标 20px（2026-12-31 用户要求调大：16px 下品牌标 / 上传的头像太小看不出画的是什么）。
+   位置跟着换算：原来 16px 时 left 12 / top 14（中心 22），20px 顶到 top 12 中心不变。 */
 .acu-conv-icon {
   position: absolute;
   left: 12px;
-  top: 14px;
+  top: 12px;
   color: var(--acu-text-muted);
 }
 
@@ -732,10 +734,10 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1;
   user-select: none;
 
@@ -744,7 +746,7 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
     width: 100%;
     height: 100%;
     object-fit: cover;
-    border-radius: 4px;
+    border-radius: 5px;
   }
 }
 
@@ -756,7 +758,8 @@ const showEmptyHint = computed(() => !props.items.length && !props.loading)
   flex-direction: column;
   align-items: flex-start;
   gap: 5px;
-  padding: 11px 10px 11px 38px;
+  /* 左内边距 = 图标 left 12 + 图标 20 + 与标题的间隙 12（原来 16px 图标时是 38） */
+  padding: 11px 10px 11px 44px;
   line-height: 1.45;
   background: transparent;
   border-color: transparent;
