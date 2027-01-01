@@ -162,6 +162,8 @@ export type {
   PresetQuestion,
   FileSpaceOption,
   FileSpaceLabels,
+  ModelOption,
+  ModelLabels,
   AskUserQuestion,
   AskUserLabels,
   ConversationItem,

@@ -637,6 +637,44 @@ export interface FileSpaceLabels {
   empty: string
 }
 
+/** 模型选择器选项 */
+export interface ModelOption {
+  /** 稳定值（传给后端的 model 字段），update:modelValue 原样带回 */
+  value: string
+  /** 展示名 */
+  label: string
+  /** 左侧主图标 URL（服务商 logo）；不传用库内通用星标 */
+  icon?: string
+  /** 图标右下角的小家族角标 URL（可选，如 deepseek 标在百炼标右下角） */
+  badgeIcon?: string
+  /** 右侧供应商名（次级小字，可选） */
+  provider?: string
+  /** 连通状态级别：控制状态点颜色；不传不画状态点 */
+  status?: 'ok' | 'fail' | 'probing' | 'idle'
+  /** 状态文字（如「已连通」「检测中」「未检测」）；有才显示文字 */
+  statusText?: string
+  /** 状态悬停提示（title） */
+  statusTitle?: string
+  /** 延迟文本（如「120ms」），跟在状态文字后 */
+  latency?: string
+  /** 次级说明（如「跟随 CLI 自带模型」那一项显示 CLI 自己配置的模型 id），显示在名称下方小字 */
+  hint?: string
+  /** hint 的悬停提示 */
+  hintTitle?: string
+  /** 整行悬停提示，缺省用 label */
+  title?: string
+}
+
+/** 模型选择器文案覆盖 */
+export interface ModelLabels {
+  /** 标题 / aria-label / 兜底文案，默认「选择模型」 */
+  title: string
+  /** 候选较多时的搜索框占位，默认「搜索模型...」 */
+  search: string
+  /** 无候选 / 搜索无结果空态文案，默认「暂无可用模型」 */
+  empty: string
+}
+
 /** 预设问题 */
 export interface PresetQuestion {
   /** 唯一 id */

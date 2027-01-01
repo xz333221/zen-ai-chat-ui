@@ -320,7 +320,100 @@
         </svg>
       </div>
 
-      <span v-if="model" class="acu-input-chip is-model" :title="model">
+      <!--
+        模型选择器：宿主传了非空的 `modelOptions` 才渲染，点开可从候选里切换模型。
+        未传 / 空数组时退回下面的只读展示片（老外观与行为不变）。
+      -->
+      <div v-if="showModelPicker" ref="modelWrapRef" class="acu-input-model" @click.stop>
+        <button
+          ref="modelBtnRef"
+          type="button"
+          class="acu-input-chip is-model-select"
+          :class="{ 'is-open': modelOpen }"
+          :disabled="modelDisabled"
+          aria-haspopup="listbox"
+          :aria-expanded="modelOpen"
+          :aria-label="`${modelText.title}：${modelChipLabel}`"
+          :title="modelTriggerTitle"
+          @click="toggleModelMenu"
+          @keydown.esc.stop="closeModelMenu(true)"
+        >
+          <span class="acu-input-chip-icon acu-model-trigger-icon" aria-hidden="true">
+            <img v-if="modelChipIcon" class="acu-input-chip-img" :src="modelChipIcon" alt="" />
+            <svg v-else viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+            </svg>
+            <img v-if="selectedModel?.badgeIcon" class="acu-model-badge" :src="selectedModel.badgeIcon" alt="" />
+          </span>
+          <span class="acu-input-chip-label">{{ modelChipLabel }}</span>
+          <svg class="acu-input-chip-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+        <div
+          v-if="modelOpen"
+          class="acu-model-menu"
+          role="listbox"
+          :aria-label="modelText.title"
+          @click.stop
+          @keydown="onModelListKeydown"
+        >
+          <div v-if="showModelSearch" class="acu-space-search acu-model-search">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.2" y2="16.2" />
+            </svg>
+            <input
+              ref="modelSearchRef"
+              v-model="modelQuery"
+              type="text"
+              :placeholder="modelText.search"
+              :aria-label="modelText.search"
+              @keydown="onModelSearchKeydown"
+            />
+          </div>
+          <div ref="modelListRef" class="acu-model-list">
+            <button
+              v-for="opt in filteredModels"
+              :key="opt.value"
+              type="button"
+              role="option"
+              class="acu-model-item"
+              :class="{ 'is-selected': opt.value === modelValue }"
+              :aria-selected="opt.value === modelValue"
+              :title="opt.title || opt.label"
+              @click="pickModel(opt.value)"
+            >
+              <span class="acu-model-item-icon" aria-hidden="true">
+                <img v-if="opt.icon" :src="opt.icon" alt="" />
+                <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+                </svg>
+                <img v-if="opt.badgeIcon" class="acu-model-badge" :src="opt.badgeIcon" alt="" />
+              </span>
+              <span class="acu-model-item-body">
+                <span class="acu-model-item-label">{{ opt.label }}</span>
+                <span v-if="opt.hint" class="acu-model-item-hint" :title="opt.hintTitle || opt.hint">{{ opt.hint }}</span>
+              </span>
+              <span
+                v-if="opt.status || opt.statusText || opt.latency"
+                class="acu-model-item-status"
+                :title="opt.statusTitle"
+              >
+                <span class="acu-model-status-dot" :class="`is-${opt.status || 'idle'}`" aria-hidden="true" />
+                <span v-if="opt.statusText || opt.latency" class="acu-model-status-text">{{ opt.statusText }}<template v-if="opt.latency">{{ opt.statusText ? ' · ' : '' }}{{ opt.latency }}</template></span>
+              </span>
+              <span v-if="opt.provider" class="acu-model-item-provider" :title="opt.provider">{{ opt.provider }}</span>
+              <svg v-if="opt.value === modelValue" class="acu-space-check acu-model-item-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </button>
+            <p v-if="!filteredModels.length" class="acu-model-empty">{{ modelText.empty }}</p>
+          </div>
+        </div>
+      </div>
+
+      <span v-else-if="model" class="acu-input-chip is-model" :title="model">
         <span class="acu-input-chip-icon" aria-hidden="true">
           <!-- 宿主传了服务商图标就用它（彩色品牌标），没传维持原来的通用星标 -->
           <img v-if="modelIcon" class="acu-input-chip-img" :src="modelIcon" alt="" />
@@ -413,7 +506,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
-import type { SelectedFile, UploadConfig, ContextUsage, QueuedMessage, QueueLabels, ColorTheme, FileSpaceOption, FileSpaceLabels } from '@/types'
+import type { SelectedFile, UploadConfig, ContextUsage, QueuedMessage, QueueLabels, ColorTheme, FileSpaceOption, FileSpaceLabels, ModelOption, ModelLabels } from '@/types'
 import { uid, isImageType } from '@/utils/format'
 import ImagePreview from '@/components/ImagePreview/ImagePreview.vue'
 
@@ -511,6 +604,24 @@ const props = withDefaults(
     fileSpaces?: FileSpaceOption[]
     /** 文件空间选择器文案覆盖（宿主走 i18n 时传） */
     fileSpaceLabels?: Partial<FileSpaceLabels>
+    /**
+     * 可选模型列表。**传入且长度 > 0** 才渲染模型选择器（下拉切换）；
+     * 未传或空数组时退回只读模型片（`model` / `modelIcon` 原逻辑不变）。
+     * @default undefined
+     */
+    modelOptions?: ModelOption[]
+    /**
+     * 当前选中的模型 `value`，支持 `v-model:modelValue`。
+     * @default ''
+     */
+    modelValue?: string
+    /**
+     * 只禁止切换模型（会话锁定时模型仍要能看到）。
+     * @default false
+     */
+    modelDisabled?: boolean
+    /** 模型选择器文案覆盖 */
+    modelLabels?: Partial<ModelLabels>
   }>(),
   {
     placeholder: '输入消息，Enter 发送，Shift+Enter 换行',
@@ -529,7 +640,11 @@ const props = withDefaults(
     modelIcon: '',
     fileSpace: '',
     fileSpaces: undefined,
-    fileSpaceLabels: () => ({})
+    fileSpaceLabels: () => ({}),
+    modelOptions: undefined,
+    modelValue: '',
+    modelDisabled: false,
+    modelLabels: () => ({})
   }
 )
 
@@ -547,6 +662,8 @@ const emit = defineEmits<{
   (e: 'flush-queued'): void
   /** 文件空间选择变化（空串 = 不设定空间） */
   (e: 'update:fileSpace', value: string): void
+  /** 模型选择变化（option.value 原样回传） */
+  (e: 'update:modelValue', value: string): void
 }>()
 
 // —— 文件空间选择器 —— //
@@ -628,6 +745,153 @@ watch(spaceOpen, (open) => {
 
 onBeforeUnmount(() => {
   if (typeof document !== 'undefined') document.removeEventListener('pointerdown', onSpaceOutside, true)
+})
+
+// —— 模型选择器 —— //
+const modelWrapRef = ref<HTMLElement | null>(null)
+const modelBtnRef = ref<HTMLButtonElement | null>(null)
+const modelSearchRef = ref<HTMLInputElement | null>(null)
+const modelListRef = ref<HTMLElement | null>(null)
+const modelOpen = ref(false)
+const modelQuery = ref('')
+
+const showModelPicker = computed(() => (props.modelOptions?.length || 0) > 0)
+const modelText = computed(() => {
+  const l = props.modelLabels || {}
+  return {
+    title: l.title ?? '选择模型',
+    search: l.search ?? '搜索模型...',
+    empty: l.empty ?? '暂无可用模型'
+  }
+})
+const selectedModel = computed<ModelOption | undefined>(() =>
+  (props.modelOptions || []).find(o => o.value === props.modelValue)
+)
+// props.model 非空时作为「显示文案覆盖」优先（如自动切换后显示「xxx（自动切换）」）
+const modelChipLabel = computed(() => {
+  if (props.model) return props.model
+  return selectedModel.value?.label || modelText.value.title
+})
+const modelChipIcon = computed(() => props.modelIcon || selectedModel.value?.icon || '')
+const modelTriggerTitle = computed(() => {
+  const opt = selectedModel.value
+  const extra = opt && (opt.title || opt.hint) ? `（${[opt.title, opt.hint].filter(Boolean).join(' · ')}）` : ''
+  return `${modelChipLabel.value}${extra}`
+})
+const showModelSearch = computed(() => (props.modelOptions?.length || 0) > 8)
+const filteredModels = computed(() => {
+  const list = props.modelOptions || []
+  const q = modelQuery.value.trim().toLowerCase()
+  if (!q) return list
+  return list.filter(o =>
+    o.label.toLowerCase().includes(q)
+    || o.value.toLowerCase().includes(q)
+    || (o.provider || '').toLowerCase().includes(q)
+  )
+})
+
+function toggleModelMenu() {
+  if (props.modelDisabled) return
+  modelOpen.value = !modelOpen.value
+  if (!modelOpen.value) modelQuery.value = ''
+}
+
+function closeModelMenu(refocus = false) {
+  if (!modelOpen.value) return
+  modelOpen.value = false
+  modelQuery.value = ''
+  if (refocus) nextTick(() => modelBtnRef.value?.focus())
+}
+
+function pickModel(value: string) {
+  emit('update:modelValue', value)
+  closeModelMenu(true)
+}
+
+function onModelOutside(event: PointerEvent) {
+  if (!modelOpen.value) return
+  const target = event.target as Node | null
+  if (modelWrapRef.value && target && !modelWrapRef.value.contains(target)) closeModelMenu()
+}
+
+function moveModelFocus(dir: 1 | -1) {
+  const items = Array.from(modelListRef.value?.querySelectorAll<HTMLButtonElement>('.acu-model-item') || [])
+  if (!items.length) return
+  const idx = items.indexOf(document.activeElement as HTMLButtonElement)
+  const next = idx < 0 ? (dir === 1 ? 0 : items.length - 1) : Math.min(items.length - 1, Math.max(0, idx + dir))
+  items[next]?.focus()
+}
+
+function focusModelEdge(edge: 'first' | 'last') {
+  const items = Array.from(modelListRef.value?.querySelectorAll<HTMLButtonElement>('.acu-model-item') || [])
+  if (!items.length) return
+  items[edge === 'first' ? 0 : items.length - 1]?.focus()
+}
+
+function focusModelCurrent() {
+  const list = modelListRef.value
+  if (!list) return
+  const current = list.querySelector<HTMLButtonElement>('.acu-model-item.is-selected')
+  const first = list.querySelector<HTMLButtonElement>('.acu-model-item')
+  ;(current || first)?.focus()
+}
+
+function onModelListKeydown(e: KeyboardEvent) {
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    moveModelFocus(1)
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    moveModelFocus(-1)
+  } else if (e.key === 'Home') {
+    e.preventDefault()
+    focusModelEdge('first')
+  } else if (e.key === 'End') {
+    e.preventDefault()
+    focusModelEdge('last')
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    closeModelMenu(true)
+  }
+}
+
+function onModelSearchKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    closeModelMenu(true)
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    e.stopPropagation()
+    moveModelFocus(1)
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    e.stopPropagation()
+    moveModelFocus(-1)
+  } else if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault()
+    e.stopPropagation()
+    focusModelEdge(e.key === 'Home' ? 'first' : 'last')
+  }
+  // 其余按键（含输入）不冒泡，避免干扰外层列表的 keydown
+  e.stopPropagation()
+}
+
+watch(modelOpen, (open) => {
+  if (typeof document === 'undefined') return
+  if (open) document.addEventListener('pointerdown', onModelOutside, true)
+  else document.removeEventListener('pointerdown', onModelOutside, true)
+  if (open) {
+    nextTick(() => {
+      if (showModelSearch.value) modelSearchRef.value?.focus()
+      else focusModelCurrent()
+    })
+  }
+})
+
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') document.removeEventListener('pointerdown', onModelOutside, true)
 })
 
 const draft = ref('')
@@ -1530,6 +1794,236 @@ defineExpose({
   box-shadow: var(--acu-shadow-lg);
 }
 
+/* ── 模型选择器 ──────────────────────────────────────────────
+   宽度是这次的重点：绝不写 width: 100%，也不要求宿主给固定宽度。
+   外层 inline-flex + 按钮 flex: 0 1 auto + min-width: 0，宽度全部由
+   内容（图标 + 文案 + chevron）自然撑开；宽面板里完整显示（上限
+   ~320px），窄面板里按钮自己收缩、文案 ellipsis，绝不只剩箭头。
+   ──────────────────────────────────────────────────────────── */
+.acu-input-model {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: min(100%, 320px);
+}
+
+.acu-input-chip.is-model-select {
+  appearance: none;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-weight: 500;
+  width: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  gap: var(--acu-space-1-5);
+  border-radius: var(--acu-radius-full);
+  cursor: pointer;
+  @include acu-focus-ring(1px);
+  transition: background-color var(--acu-duration-fast) var(--acu-easing),
+    color var(--acu-duration-fast) var(--acu-easing);
+
+  &:hover:not(:disabled),
+  &.is-open {
+    background: var(--acu-surface-hover);
+    color: var(--acu-text);
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+    background: transparent;
+  }
+
+  .acu-input-chip-icon { color: var(--acu-text-muted); }
+
+  .acu-input-chip-label {
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* 触发按钮里的图标盒（可能带右下角家族角标） */
+.acu-model-trigger-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* 图标右下角的小家族角标：小圆底、略外扩，别盖主图标主体 */
+.acu-model-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: var(--acu-card-bg);
+  box-shadow: 0 0 0 1.5px var(--acu-card-bg);
+  pointer-events: none;
+}
+
+/* 下拉菜单：向上弹、右对齐触发器右缘；不加单 border，用浮层阴影做层次 */
+.acu-model-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+  width: min(380px, calc(100vw - 32px));
+  padding: 6px;
+  border-radius: var(--acu-radius-md);
+  background: var(--acu-card-bg);
+  color: var(--acu-text);
+  box-shadow: var(--acu-shadow-lg);
+}
+
+.acu-model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(340px, 60vh);
+  overflow-y: auto;
+  @include acu-scrollbar(5px);
+}
+
+.acu-model-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  border: none;
+  border-radius: var(--acu-radius-sm);
+  background: transparent;
+  color: var(--acu-text-secondary);
+  font-family: inherit;
+  font-size: var(--acu-font-size-xs);
+  text-align: left;
+  cursor: pointer;
+  @include acu-focus-ring(1px);
+
+  &:hover {
+    background: var(--acu-surface-hover);
+    color: var(--acu-text);
+  }
+  &.is-selected {
+    background: var(--acu-primary-soft);
+    color: var(--acu-text);
+  }
+}
+
+.acu-model-item-icon {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--acu-radius-xs);
+  color: var(--acu-text-muted);
+
+  img:not(.acu-model-badge) {
+    display: block;
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+  }
+  .acu-model-badge {
+    width: 11px;
+    height: 11px;
+    right: -3px;
+    bottom: -3px;
+    box-shadow: 0 0 0 1.5px var(--acu-card-bg);
+  }
+  .acu-model-item.is-selected & .acu-model-badge {
+    background: var(--acu-primary-soft);
+    box-shadow: 0 0 0 1.5px var(--acu-primary-soft);
+  }
+}
+
+.acu-model-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.acu-model-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--acu-text);
+  font-size: var(--acu-font-size-xs);
+  line-height: 1.35;
+}
+
+.acu-model-item-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--acu-text-muted);
+  font-size: var(--acu-font-size-2xs);
+  line-height: 1.3;
+}
+
+.acu-model-item-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--acu-text-muted);
+  white-space: nowrap;
+}
+
+.acu-model-status-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--acu-text-muted);
+  &.is-ok { background: var(--acu-success, #16a34a); }
+  &.is-fail { background: #e5484d; }
+  &.is-probing { background: var(--acu-warning, #d97706); }
+  &.is-idle { background: var(--acu-text-muted); }
+}
+
+.acu-model-item-provider {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--acu-text-muted);
+  font-size: 11px;
+}
+
+.acu-model-item-check {
+  flex-shrink: 0;
+  color: var(--acu-primary);
+}
+
+.acu-model-empty {
+  margin: 8px 6px;
+  color: var(--acu-text-muted);
+  font-size: var(--acu-font-size-xs);
+  text-align: center;
+}
+
 .acu-space-search {
   display: flex;
   align-items: center;
@@ -1749,5 +2243,7 @@ defineExpose({
   .acu-input-chip.is-git { max-width: 30%; }
   .acu-input-chip.is-model { overflow: hidden; }
   .acu-input-chip.is-space { max-width: 128px; }
+  .acu-input-model { max-width: 100%; }
+  .acu-input-chip.is-model-select { max-width: min(220px, 100%); }
 }
 </style>

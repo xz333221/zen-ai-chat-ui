@@ -583,6 +583,10 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 | `fileSpace` | `string` | `''` | 当前会话选定的文件空间值；空串 = 不设定（由 Agent 自行查找） |
 | `fileSpaces` | `FileSpaceOption[]` | - | 可选文件空间列表。传入（即使为空数组）才渲染左端选择器 |
 | `fileSpaceLabels` | `Partial<FileSpaceLabels>` | `{}` | 选择器文案覆盖（标题 / 不设定 / 搜索 / 空态） |
+| `modelOptions` | `ModelOption[]` | - | 可选模型列表。传入且长度 > 0 才渲染模型选择器（下拉切换）；不传 / 空数组退回只读展示片 |
+| `modelValue` | `string` | `''` | 当前选中的模型 `value`，支持 `v-model:modelValue` |
+| `modelDisabled` | `boolean` | `false` | 只禁止切换（会话锁定时模型仍可见） |
+| `modelLabels` | `Partial<ModelLabels>` | `{}` | 选择器文案覆盖（标题 / 搜索占位 / 空态） |
 
 两个都是**纯展示片**：库不读 git、也不认模型列表，宿主算好传进来，库只负责排版（超长省略 + `title` 全文）。它们因此不是按钮 —— 没有 hover 变色和指针光标，宿主没接点击时不会「看着能点、点了没反应」。想做成下拉选择器，在宿主侧覆盖即可。
 
@@ -607,6 +611,22 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 - **不传 `fileSpaces` 时选择器整体不渲染**，老宿主外观与行为不变。
 - 会话列表对应展示项：`ConversationItem.fileSpace`（`{ label, title?, icon? }`），渲染在元信息行右端；不传 = 未设定，不渲染徽标。
 - 欢迎页快捷卡片支持带文件空间：`PresetQuestion.fileSpace`（`FileSpaceOption`），卡片上会多一行小号弱化的空间名；点击 `select` 事件原样带回该字段，由宿主决定切换并发送。配合 `ChatContainer` / `WelcomeScreen` 的 `presetLoading` + `presetLoadingText`，可在 AI 现场生成建议时展示骨架卡片。
+
+### 模型选择器（`modelOptions` / `modelValue`）
+
+传了非空的 `modelOptions` 时，工具条上的模型片升级为下拉选择器（图标 / 状态点 / 供应商 / 搜索框均由库内置，宿主只传数据与事件）：
+
+```vue
+<ChatContainer
+  v-model:model-value="selectedModel"
+  :model-options="[{ value: 'qwen-max', label: '通义千问 Qwen-Max', provider: '阿里百炼', status: 'ok', statusText: '已连通', latency: '120ms' }]"
+  @send="onSend"
+/>
+```
+
+- 选中后抛 `update:modelValue`（`option.value` 原样回传），并自动关闭菜单。`modelOptions` 超过 8 个时菜单顶部出现搜索框（按 `label` / `value` / `provider` 过滤）。
+- `model` 非空时优先作为触发器的显示文案（如自动切换后显示「xxx（自动切换）」）；未传 `model` 则显示选中项的 `label`。
+- `modelDisabled` 只禁止切换；未传 `modelOptions` 或空数组时保持原来的只读模型片不变。
 
 ## 组件 API
 
@@ -659,6 +679,10 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 | `fileSpace`         | `string`                   | `''`       | 当前会话选定的文件空间值（透传内置 `ChatInput`；详见「文件空间选择器」） |
 | `fileSpaces`        | `FileSpaceOption[]`        | -          | 可选文件空间列表；传入才渲染输入框里的空间选择器 |
 | `fileSpaceLabels`   | `Partial<FileSpaceLabels>` | -          | 文件空间选择器文案覆盖 |
+| `modelOptions`      | `ModelOption[]`            | -          | 可选模型列表；传入且非空才渲染模型选择器（详见「模型选择器」） |
+| `modelValue`        | `string`                   | `''`       | 当前选中的模型 value（`v-model:model-value`） |
+| `modelDisabled`     | `boolean`                  | `false`    | 只禁止切换模型，模型仍可见 |
+| `modelLabels`       | `Partial<ModelLabels>`     | `{}`       | 模型选择器文案覆盖 |
 | `presetLoading`     | `boolean`                  | `false`    | 欢迎页预设问题生成中（`presetQuestions` 为空时展示骨架卡片） |
 | `presetLoadingText` | `string`                   | `'正在生成建议…'` | 预设问题生成中的提示文案 |
 
@@ -669,6 +693,7 @@ const resolvedTheme = useResolvedTheme(() => cfg.theme)
 | `retry`            | `ChatMessage`                                          | 重试失败消息     |
 | `followup-select`  | `(question: PresetQuestion, source: ChatMessage)`      | 点击追问建议     |
 | `update:fileSpace` | `string`                                               | 文件空间选择变化（空串 = 不设定） |
+| `update:modelValue` | `string`                                              | 模型选择变化（`option.value` 原样回传） |
 | `stop`             | -                                                      | 点击输入框右侧「停止生成」 |
 | `unqueue`          | `id: string`                                           | 从排队条带移除一条（只有开了 `allowQueue` 才会发生） |
 | `flush-queued`     | -                                                      | 暂停态下点了队首「立即发送」：请宿主立刻把那条发出去 |

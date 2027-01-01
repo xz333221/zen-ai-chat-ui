@@ -85,6 +85,10 @@
         :git-branch="gitBranch"
         :model="model"
         :model-icon="modelIcon"
+        :model-options="modelOptions"
+        :model-value="modelValue"
+        :model-disabled="modelDisabled"
+        :model-labels="modelLabels"
         :file-space="fileSpace"
         :file-spaces="fileSpaces"
         :file-space-labels="fileSpaceLabels"
@@ -94,6 +98,7 @@
         @edit-queued="(id) => $emit('edit-queued', id)"
         @flush-queued="$emit('flush-queued')"
         @update:file-space="(value) => $emit('update:fileSpace', value)"
+        @update:model-value="(value) => $emit('update:modelValue', value)"
       />
     </div>
   </div>
@@ -108,6 +113,8 @@ import type {
   ColorTheme,
   FileSpaceOption,
   FileSpaceLabels,
+  ModelOption,
+  ModelLabels,
   UploadConfig,
   SelectedFile,
   FollowupInput,
@@ -260,6 +267,14 @@ const props = withDefaults(
     model?: string
     /** 模型服务商图标（URL / data URI），透传给内置 ChatInput 的 `modelIcon`。 */
     modelIcon?: string
+    /** 可选模型列表（透传内置 ChatInput；传入且非空才渲染选择器下拉） */
+    modelOptions?: ModelOption[]
+    /** 当前选中的模型 value（透传内置 ChatInput；配合 `update:modelValue` 做 v-model） */
+    modelValue?: string
+    /** 只禁止切换模型（透传内置 ChatInput） */
+    modelDisabled?: boolean
+    /** 模型选择器文案覆盖（透传内置 ChatInput） */
+    modelLabels?: Partial<ModelLabels>
     /**
      * 当前会话选定的文件空间值（透传内置 ChatInput；空串 = 不设定）。
      * 只有传入 `fileSpaces` 时输入框工具条才显示选择器。
@@ -401,6 +416,10 @@ const props = withDefaults(
     gitBranch: '',
     model: '',
     modelIcon: '',
+    modelOptions: undefined,
+    modelValue: '',
+    modelDisabled: false,
+    modelLabels: undefined,
     fileSpace: '',
     fileSpaces: undefined,
     fileSpaceLabels: undefined,
@@ -476,6 +495,8 @@ const emit = defineEmits<{
   (e: 'answer', answers: string[]): void
   /** 文件空间选择变化（空串 = 不设定空间） */
   (e: 'update:fileSpace', value: string): void
+  /** 模型选择变化（option.value 原样回传） */
+  (e: 'update:modelValue', value: string): void
 }>()
 
 const listRef = ref<InstanceType<typeof MessageList> | null>(null)

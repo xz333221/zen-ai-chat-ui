@@ -218,6 +218,10 @@
           :git-branch="cfg.gitBranch.trim() || undefined"
           :model="cfg.model.trim() || undefined"
           :model-icon="demoModelIcon || undefined"
+          :model-options="demoModelOptions"
+          :model-value="demoModelValue"
+          :model-disabled="cfg.modelDisabled"
+          @update:model-value="onModelSelect"
           @send="onSend"
           @stop="onStop"
           @unqueue="onUnqueue"
@@ -290,7 +294,8 @@ import {
   type MessageRailConfig,
   type UploadConfig,
   type QueuedMessage,
-  type TokenUsage
+  type TokenUsage,
+  type ModelOption
 } from '../src'
 
 const messages = ref<ChatMessage[]>([])
@@ -903,7 +908,7 @@ const SCHEMA: ConfigGroup[] = [
         field: 'model',
         type: 'text',
         placeholder: '如 Step-5-Preview',
-        hint: '工具条右侧展示，不传不渲染'
+        hint: '有 modelOptions 时是显示文案覆盖（如「xxx（自动切换）」）；留空显示选中项 label'
       },
       {
         key: 'modelIcon',
@@ -920,6 +925,13 @@ const SCHEMA: ConfigGroup[] = [
         type: 'text',
         placeholder: 'https://… 或 data:…',
         hint: '非空时覆盖上面的预设，方便贴任意品牌图'
+      },
+      {
+        key: 'modelDisabled',
+        label: '禁用模型切换',
+        field: 'modelDisabled',
+        type: 'bool',
+        hint: '对应 ChatInput 的 modelDisabled：只禁止切换，模型仍可见'
       }
     ]
   }
@@ -927,6 +939,9 @@ const SCHEMA: ConfigGroup[] = [
 
 /** 面板里的条目总数——显示在顶栏那个按钮上 */
 const TOTAL_FIELDS = SCHEMA.reduce((n, g) => n + g.fields.length, 0)
+
+/** 调试用：?modelDisabled=1 时初始打开模型选择器禁用开关 */
+const demoModelDisabledFromQuery = new URLSearchParams(location.search).get('modelDisabled') === '1'
 
 /** 内容列宽度可以被 ?maxWidth=900 初始化，进面板后还能改 */
 const rawMaxWidth = new URLSearchParams(location.search).get('maxWidth')
@@ -1031,10 +1046,13 @@ const DEFAULTS = {
 
   // 输入框工具条（WorkBuddy 式布局的两片展示）
   gitBranch: 'main',
-  model: 'Step-5-Preview',
+  // 留空：模型选择器存在时 `model` 是「显示文案覆盖」；不填就显示选中 option 的 label
+  model: '',
   // 服务商图标：默认不猜品牌（空 = 通用星标）；调试时用上面的预设下拉或自定义 URL
   modelIcon: '',
-  modelIconCustom: ''
+  modelIconCustom: '',
+  // 模型选择器是否禁用（会话锁定时只禁止切换）
+  modelDisabled: demoModelDisabledFromQuery
 }
 
 const cfg = reactive({ ...DEFAULTS })
@@ -1134,6 +1152,110 @@ const demoFileSpaces = [
   { value: 'C:\\Users\\xuze', label: 'xuze', title: 'C:\\Users\\xuze' }
 ]
 const demoFileSpace = ref('')
+
+/**
+ * 模型选择器演示：约 10 个假 option，覆盖 status 四档 / latency / provider /
+ * badgeIcon / hint（「跟随 CLI 自带模型」那一项）。图标全部用内置头像 data URI，
+ * 离线也能渲染，截图验收不依赖外网。
+ */
+const demoModelOptions: ModelOption[] = [
+  {
+    value: 'bailian-qwen-max',
+    label: '通义千问 Qwen-Max',
+    icon: resolveAvatar('claude'),
+    badgeIcon: resolveAvatar('deepseek'),
+    provider: '阿里百炼',
+    status: 'ok',
+    statusText: '已连通',
+    statusTitle: '最近一次探测成功',
+    latency: '120ms'
+  },
+  {
+    value: 'bailian-deepseek-r1',
+    label: 'DeepSeek R1（百炼）',
+    icon: resolveAvatar('deepseek'),
+    provider: '阿里百炼',
+    status: 'ok',
+    statusText: '已连通',
+    latency: '86ms'
+  },
+  {
+    value: 'cli-follow',
+    label: '跟随 CLI 自带模型',
+    icon: resolveAvatar('cursor'),
+    provider: '本机 CLI',
+    status: 'idle',
+    statusText: '未检测',
+    hint: 'claude-sonnet-4-5-20250929',
+    hintTitle: 'CLI 配置里当前生效的模型 id',
+    title: '跟随 CLI 自带模型'
+  },
+  {
+    value: 'anthropic-sonnet',
+    label: 'Claude Sonnet 4.5',
+    icon: resolveAvatar('claude'),
+    provider: 'Anthropic',
+    status: 'probing',
+    statusText: '检测中',
+    statusTitle: '正在探测连通性'
+  },
+  {
+    value: 'openai-gpt',
+    label: 'GPT-5.2',
+    icon: resolveAvatar('openai'),
+    provider: 'OpenAI',
+    status: 'fail',
+    statusText: '不可用',
+    statusTitle: '401 鉴权失败',
+    latency: '—'
+  },
+  {
+    value: 'gemini-pro',
+    label: 'Gemini 3 Pro',
+    icon: resolveAvatar('gemini'),
+    provider: 'Google'
+  },
+  {
+    value: 'kimi-k2',
+    label: 'Kimi K2',
+    icon: resolveAvatar('kimi'),
+    provider: 'Moonshot',
+    status: 'ok',
+    statusText: '已连通',
+    latency: '210ms'
+  },
+  {
+    value: 'zhipu-glm',
+    label: 'GLM-5',
+    icon: resolveAvatar('zcode'),
+    provider: '智谱'
+  },
+  {
+    value: 'mistral-large',
+    label: 'Mistral Large',
+    icon: resolveAvatar('mistral'),
+    provider: 'Mistral',
+    status: 'fail',
+    statusText: '不可用',
+    statusTitle: '网络超时'
+  },
+  {
+    value: 'ollama-local',
+    label: 'Ollama · llama3.3 70B（本地推理，超长名字测试截断）',
+    icon: resolveAvatar('ollama'),
+    provider: '本地 Ollama',
+    status: 'ok',
+    statusText: '已连通',
+    latency: '12ms',
+    hint: 'http://127.0.0.1:11434'
+  }
+]
+
+const demoModelValue = ref('bailian-qwen-max')
+/** 宿主侧收到 update:modelValue 后同步状态（方便截图断言「选中即生效」） */
+function onModelSelect(value: string) {
+  demoModelValue.value = value
+}
 
 const presetQuestions: PresetQuestion[] = [
   {
