@@ -25,6 +25,13 @@
     :theme="previewTheme"
     :labels="zoomLabels"
   />
+
+  <!-- 正文图片预览灯箱：复用 ImagePreview（多图切换 / Esc / 点遮罩关闭） -->
+  <ImagePreview
+    v-model:visible="imagePreviewVisible"
+    v-model:index="imagePreviewIndex"
+    :images="imagePreviewImages"
+  />
 </template>
 
 <script setup lang="ts">
@@ -38,6 +45,8 @@ import {
   toggleMermaidSource
 } from '@/composables/useMermaid'
 import MermaidPreview from '@/components/MermaidPreview/MermaidPreview.vue'
+import ImagePreview from '@/components/ImagePreview/ImagePreview.vue'
+import type { PreviewImage } from '@/types'
 import { enhanceTables, type TableWidthStore } from '@/utils/tableResize'
 
 defineOptions({ inheritAttrs: false })
@@ -204,10 +213,33 @@ function onThinkingOut(e: Event) {
   body.classList.remove('is-scrollbar-visible')
 }
 
-// 复制 / 图表视图切换 / 图表放大：都是 v-html 里的按钮，只能走事件委托
+// 复制 / 图表视图切换 / 图表放大 / 图片放大：都是 v-html 里的内容，只能走事件委托
 function onClick(e: MouseEvent) {
   const target = e.target as HTMLElement | null
   if (!target) return
+
+  // 正文图片点击放大：收集同一个 markdown 容器里的所有图片，定位到被点的那张。
+  // 图片被 `[![](图)](链接)` 包在 <a> 里时，先走预览并拦住链接跳转。
+  const img = target.closest<HTMLImageElement>('img.acu-md-img')
+  if (img) {
+    const container = img.closest<HTMLElement>('.acu-md') ?? root.value
+    const all = container
+      ? Array.from(container.querySelectorAll<HTMLImageElement>('img.acu-md-img'))
+      : [img]
+    const images: PreviewImage[] = []
+    let index = 0
+    for (const el of all) {
+      const src = el.getAttribute('src') || el.src || ''
+      if (!src) continue // 空 src 不进灯箱，免得下标错位
+      if (el === img) index = images.length
+      images.push({ src, name: el.getAttribute('alt') || undefined })
+    }
+    imagePreviewImages.value = images
+    imagePreviewIndex.value = index
+    imagePreviewVisible.value = true
+    if (img.closest('a')) e.preventDefault()
+    return
+  }
 
   const toggle = target.closest('.acu-mermaid-toggle')
   if (toggle) {
@@ -236,6 +268,11 @@ function onClick(e: MouseEvent) {
 
   onCodeCopyClick(target)
 }
+
+// —— 正文图片预览 —— //
+const imagePreviewVisible = ref(false)
+const imagePreviewIndex = ref(0)
+const imagePreviewImages = ref<PreviewImage[]>([])
 
 // —— 图表全屏查看器 —— //
 const previewVisible = ref(false)
@@ -486,6 +523,12 @@ function onCodeCopyClick(target: HTMLElement) {
     max-width: 100%;
     border-radius: var(--acu-radius-sm);
     vertical-align: middle;
+    // 可点击放大：zoom-in 指针 + 轻微压暗的悬停反馈（不做描边/圆角那套）
+    cursor: zoom-in;
+    transition: opacity var(--acu-duration-fast) var(--acu-easing);
+    &:hover {
+      opacity: 0.9;
+    }
   }
 
   // —— 代码块（带 header + 复制按钮） ——

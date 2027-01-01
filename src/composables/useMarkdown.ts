@@ -139,11 +139,18 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
 }
 
 // 图片懒加载 + 样式钩子
-md.renderer.rules.image = (tokens, idx, options, _env, self) => {
+//
+// 必须委托给默认 image rule：`self.renderToken` 只输出 token.attrs，
+// 而 markdown-it 的 alt / title 存在 token.content / meta 里（由默认 rule 补齐），
+// 直接用 renderToken 会把 alt 渲染成空串 —— 预览灯箱拿不到 alt 当图片名。
+const defaultImageRender =
+  md.renderer.rules.image ||
+  ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options))
+md.renderer.rules.image = (tokens, idx, options, env, self) => {
   const token = tokens[idx]
   token.attrSet('loading', 'lazy')
   token.attrSet('class', 'acu-md-img')
-  return self.renderToken(tokens, idx, options)
+  return defaultImageRender(tokens, idx, options, env, self)
 }
 
 /** 代码块 / 图表块共用的复制按钮（MarkdownRenderer 用 `.acu-code-copy` 委托命中它） */
